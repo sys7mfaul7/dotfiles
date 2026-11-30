@@ -2,7 +2,7 @@
 
 > **Requires a customised bspwm-wl.** The main session runs on my own fork of bspwm-wl (the wlroots build of [rotkonetworks/bspwm1](https://github.com/rotkonetworks/bspwm1)). The fork is not public yet. Stock bspwm-wl will start with this config, but the keys and scripts that rely on fork features won't work. These include sticky/PiP and marked windows, compositor key repeat, focus-follows-pointer without raise, popup borders and Xwayland borders. See [Customised bspwm-wl features](#customised-bspwm-wl-features).
 
-Personal settings for my Guix System desktop (a Minisforum AI X1 Pro, AMD iGPU), running:
+Personal settings for my Guix System desktops (developed on a Minisforum AI X1 Pro, AMD iGPU, RTX 4090 eGPU and a Minisforum MS-S1 Max Pro AMD iGPU), running:
 
 - **bspwm-wl**: a custom Wayland port of bspwm (wlroots). Main session.
 - **X11 bspwm**: (X11-based) sxhkd + polybar session in `.config/bspwm` (see [X11 bspwm](#x11-bspwm)).
