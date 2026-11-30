@@ -4,9 +4,15 @@
 
 Personal settings for my Guix System desktops (developed on a Minisforum AI X1 Pro, AMD iGPU, RTX 4090 eGPU and a Minisforum MS-S1 Max Pro AMD iGPU), running:
 
-- **bspwm-wl**: a custom Wayland port of bspwm (wlroots). Main session.
+- **bspwm-wl**: a custom Wayland port of bspwm (wlroots). Main session. Both r2-d2 and C-3PO log into it (`.dmrc`).
 - **X11 bspwm**: (X11-based) sxhkd + polybar session in `.config/bspwm` (see [X11 bspwm](#x11-bspwm)).
 - **Niri**: (optional) a scrollable-tiling Wayland session that mirrors the bspwm-wl keys where it can.
+
+There is no River or Sway user session. A leftover `river-menu` helper and `dunstrc-river` are still in the tree. Sway configs that exist on the machines belong to bot desktops, not the user session.
+
+**Terminals and herdr.** Super+T still opens `foot` (Super+Shift+T: floating foot). Super+Ctrl+T opens Ghostty, and Super+Ctrl+Shift+T opens a floating Ghostty (`--class=com.r2d2.ghostty.float`). The same Ghostty bindings are in the live Niri config. Ghostty itself lives at `~/.config/ghostty/config` on both machines (not in this repo). It is matched to foot: DejaVu Sans Mono 12, Symbols Nerd Font Mono, padding 6, and colours from `~/.config/rices/current/ghostty.conf`. **herdr** is the terminal multiplexer on both hosts (`~/.config/herdr`, also not in this repo). New herdr panes start a login `sh`, which reads `~/.profile` only (not `~/.bash_profile`).
+
+**PATH.** The login shell on both machines is Guix bash invoked as `sh`. `~/.profile` prepends `$HOME/.local/bin` so tools such as `bot` are on PATH in herdr panes and other `sh` login shells. `~/.bash_profile` sources `~/.profile`, then runs `guix package --search-paths` (which replaces PATH) and prepends `~/.local/bin` again so user scripts stay first.
 
 Retro green-on-black is the master theme. The other rices are colour maps of it; these are their main role colours (from each theme's generated `map.tsv`, Selection from its `select_bg`):
 
@@ -21,7 +27,9 @@ Retro green-on-black is the master theme. The other rices are colour maps of it;
 
 Rule per theme (`theme.conf`): Monochrome Orange hue 41, Monochrome Blue hue 199, Azure Glow hue 195 (azure rule), GitHub Dark hue 213, R2-D2 hue 221. R2-D2 also sets `ws_fg = c1c3c9`: the active waybar workspace is bold text with no highlight, while the taskbar and menus keep the blue selection.
 
-**Theme switcher (`rice`).** Green is the master theme; the other themes (Monochrome Orange/Blue, Azure Glow, GitHub Dark, R2-D2) are one-to-one colour maps of it, kept in `.config/rices/<theme>/theme.conf`. `rice set <theme>` rewrites only the colour tokens of the files listed in `.config/rices/managed.list` and reloads what can reload live (waybar, borders, dunst, tray icons via `rice-tray`). `rice-menu` picks one from a menu. After a fresh install run `rice build` once (it generates each theme's `map.tsv`, `palette.sh`, `foot.ini`, `ui.sh` and `waybar.css`, which are not in git). Edit colours only while green is active, then `rice scan && rice build`. Wallpapers are not in the repo; each theme looks for `wallpaper.jpg` in its folder (see `.config/rices/README.md`). The files in this repo are the green versions.
+**Theme switcher (`rice`).** Green is the master theme; the other themes (Monochrome Orange/Blue, Azure Glow, GitHub Dark, R2-D2) are one-to-one colour maps of it, kept in `.config/rices/<theme>/theme.conf`. `rice set <theme>` rewrites only the colour tokens of the files listed in `.config/rices/managed.list` and reloads what can reload live (waybar, borders, dunst, tray icons via `rice-tray`). `rice-menu` picks one from a menu. After a fresh install run `rice build` once (it generates each theme's `map.tsv`, `palette.sh`, `foot.ini`, `ui.sh` and `waybar.css`, which are not in git). On r2-d2 and C-3PO, `rice build` / `rice set` also write a `ghostty.conf` fragment that Ghostty includes. Edit colours only while green is active, then `rice scan && rice build`. Wallpapers are not in the repo; each theme looks for `wallpaper.jpg` in its folder (see `.config/rices/README.md`). The files in this repo are the green versions.
+
+A C-3PO gold/brass rice also lives on both machines (not in this repo). At bspwm-wl start, `rice-host` reads `~/.config/rices/hosts.conf` and switches to the host's theme if needed (`r2-d2`/`r2d2` → r2d2, `c-3po`/`c3po` → c3po).
 
 **Theme gallery** (same demo layout, one per rice; the backgrounds are solid colours, not the theme wallpapers):
 
@@ -31,7 +39,7 @@ Rule per theme (`theme.conf`): Monochrome Orange hue 41, Monochrome Blue hue 199
 | ![Azure Glow](docs/media/rice-azure-glow.png) Azure Glow (solid background; its wallpaper isn't redistributable) | ![Monochrome Blue](docs/media/rice-monochrome-blue.png) Monochrome Blue |
 | ![Monochrome Green](docs/media/rice-monochrome-green.png) Monochrome Green | ![Monochrome Orange](docs/media/rice-monochrome-orange.png) Monochrome Orange |
 
-Fonts: the X11 session uses **DejaVu Sans Mono** (regular; Bold only for emphasis) with **Symbols Nerd Font** for icons, see [Fonts](#fonts). The Wayland sessions and the apps (GTK, Qt, foot, bemenu, dunst, qutebrowser UI, Emacs, Zed) use the same DejaVu Sans Mono, with Symbols Nerd Font Mono for icons. `.config/fontconfig/fonts.conf` makes it the default for monospace, sans-serif, serif and system-ui. Menus are one-line "dmenu top position bar" style on pure black.
+Fonts: the X11 session uses **DejaVu Sans Mono** (regular; Bold only for emphasis) with **Symbols Nerd Font** for icons, see [Fonts](#fonts). The Wayland sessions and the apps (GTK, Qt, foot, Ghostty, bemenu, dunst, qutebrowser UI, Emacs, Zed) use the same DejaVu Sans Mono, with Symbols Nerd Font Mono for icons. `.config/fontconfig/fonts.conf` makes it the default for monospace, sans-serif, serif and system-ui. Menus are one-line "dmenu top position bar" style on pure black.
 
 > The bspwm-wl compositor source lives in a separate private repo. This repo only holds its config (`.config/bspwm-wl`).
 
@@ -65,11 +73,13 @@ All media below was recorded in a separate headless bspwm-wl instance with demo 
 - smart move (Super + Shift + H/J/K/L);
 - preselect / edge moves (Super + Alt + H/J/K/L);
 - equal columns (Super + =; a horizontal stack counts as one column);
-- undo (Super + U);
+- equal row heights (Super + minus in the focused column, Super + Shift + minus on the whole desktop);
+- undo the last window move (Ctrl + Alt + U);
 - emoji picker (Super + Shift + `);
 - `rice` themes (Super + Ctrl + Alt + T);
 - waybar network module with right-click IP toggle: shows `<iface> <ip/cidr>` for every up interface with IPv4 (primary first, docker/bridge/veth/loopback skipped); the toggle is kept in `~/.local/state` so it survives logins;
 - waybar tooltips (`.local/bin/waybar-tips`): bluetooth (adapter, connected devices with battery/codec), volume (default output/input, other devices, playback and recording apps), media players and a user card (host, uptime, kernel, Guix generations, session, load);
+- on r2-d2 and C-3PO, waybar also has a GPU/memory widget (`.local/bin/waybar-gpu`) and a bot-cli widget (this host's bots); those helpers and the extra modules are on the machines and are not in the waybar config checked in here;
 - window titles as "App: title" (e.g. `Brave: page`, `foot: btop`) in the bar and the pickers, cut to fit the monitor width (`wl-wintitle`, `wintitle.jq`; bash sets the terminal title in `prompt.sh`);
 - login screen follows the wallpaper: `wl-wallpaper` copies the current wallpaper to `/var/lib/greeter-bg`, which the LightDM greeter uses (`guix-config/config.scm`, `greeter-bg` service).
 
@@ -96,7 +106,7 @@ The repo mirrors `$HOME`, so every path here is the path it installs to.
 .gitconfig .guile guix-home-config.scm MiSTer.ini
 .config/
   rices/        theme switcher: per-theme theme.conf, managed.list, lib/rice.py
-  bspwm-wl/      bspwmrc, rules, flags, bin/ (wl-* helpers), waybar/, wallselect.lua, solid/
+  bspwm-wl/      bspwmrc, rules, flags, bin/ (wl-* helpers), waybar/, rofi/, wallselect.lua, solid/
   bspwm/         X11 session: bspwmrc, theme, sxhkdrc, polybar/, rofi/, scripts/
   niri/          config.kdl, waybar/, bin/
   fontconfig/    fonts.conf (DejaVu Sans Mono as the default family), conf.d (emoji)
@@ -104,8 +114,12 @@ The repo mirrors `$HOME`, so every path here is the path it installs to.
   foot/ nvim/ doom/ zed/ qutebrowser/ vifm/ nnn/plugins/ mpv/ dunst/ gtk-3.0/ gtk-4.0/ qt5ct/ qt6ct/ ...
 .local/bin/      launchers and helpers (rice, rice-menu, rice-tray, bemenu wrappers, chromium-profile, bsp-pip, bsp-pin, bspwm-sel, chromium-wl, floorp, slack, ...)
 .local/share/    applications/*.desktop, wayland-sessions, wallpapers (two), icons/hicolor + Papirus-Dark tray overrides, emoji
-guix-config/       config.scm (system), my-packages/ (local Guix channel: fonts, niri-session...), NOTES.md
+guix-config/       sample system config.scm, my-packages/ (local Guix channel: fonts, niri-session...), NOTES.md
 ```
+
+Waybar configs live under the session that uses them (`.config/bspwm-wl/waybar`, `.config/niri/waybar`), not in `.config/waybar`. Polybar is under `.config/bspwm/polybar`. rofi themes are under both `.config/bspwm-wl/rofi` and `.config/bspwm/rofi`. bemenu is launched through wrappers in `.local/bin` (plus a Guix patch in `.config/guix/bemenu-gap20`).
+
+Host-only, not in this repo: `~/.config/ghostty`, `~/.config/herdr`, the C-3PO rice, `rice-host`, `~/.config/rices/hosts.conf`, and `.local/bin/waybar-gpu`. Live Guix System configs also live in host-specific trees outside this repo; `guix-config/` here is a sample that still uses the placeholders `myhost` and `user`.
 
 ## Install
 
@@ -118,7 +132,9 @@ cd ~/dotfiles
 # or: ./install.sh .config/bspwm-wl .local/bin   # just some parts
 ```
 
-Anything already in the way is moved to `~/.dotfiles-backup-<timestamp>/`. Nothing is deleted.
+Anything already in the way is moved to `~/.dotfiles-backup-<timestamp>/`. Nothing is deleted. `README.md`, `install.sh` and `.gitignore` are not installed. Files that contain the placeholder `/home/USER` are always copied, with the placeholder replaced by your `$HOME`.
+
+`./install.sh` will install the `.profile` / `.bash_profile` PATH lines above. It will not install Ghostty or herdr configs, because those are not in this repo. Log out and back in (or open a new login shell) after install so the PATH change is picked up.
 
 ### Machine-specific values
 
@@ -137,14 +153,14 @@ Other values to set for your own machine:
 - `guix-config/config.scm`: host name (`myhost`), login name (`user`) and `home-directory` (`/home/user`), plus the LUKS and EFI partition UUIDs.
 - `.config/brscan4/brsanenetdevice4.cfg`: the scanner's address is the placeholder `192.0.2.10`. Put your scanner's LAN IP there (or run `brsaneconfig4 -a ...`).
 
-Guix System:
+Guix System (from the sample in this repo):
 
 ```sh
 guix pull        # uses .config/guix/channels.scm (nonguix)
 sudo guix system reconfigure -L ~/guix-config/my-packages ~/guix-config/config.scm
 ```
 
-Before reconfiguring a new machine, edit `guix-config/config.scm` for its hostname (`myhost`), user name (`user`, plus `home-directory`), file systems and bootloader UUIDs. Set your login password with `passwd` after the first boot.
+Before reconfiguring a new machine, edit `guix-config/config.scm` for its hostname (`myhost`), user name (`user`, plus `home-directory`), file systems and bootloader UUIDs. Set your login password with `passwd` after the first boot. On the existing desktops, the live system configs are kept outside this repo; use those trees rather than this sample.
 
 Not included, supply them yourself:
 
@@ -155,8 +171,7 @@ Not included, supply them yourself:
 
 ## bspwm-wl keybindings
 
-This section is generated from the `K` / `KE` lines in `.config/bspwm-wl/bspwmrc`. In the tables, `(repeat)` means the key repeats while held. `$WB` is `~/.config/bspwm-wl/bin` and `$X11B` is `~/.local/bin`.
-
+The tables below match the bindings in use on r2-d2 and C-3PO. Some of them (Ghostty, screenshots, monitor keys, and others) are ahead of the `.config/bspwm-wl/bspwmrc` checked in here. In the tables, `(repeat)` means the key repeats while held. `$WB` is `~/.config/bspwm-wl/bin` and `$X11B` is `~/.local/bin`.
 
 ### apps / launchers
 
@@ -165,8 +180,9 @@ This section is generated from the `K` / `KE` lines in `.config/bspwm-wl/bspwmrc
 | `super + t` | `foot` |
 | `super + slash` | `colorpick` |
 | `super + shift + t` | `foot --app-id=foot-float` |
-| `super + ctrl + t` | `foot` |
-| `super + ctrl + shift + t` | `foot --app-id=foot-float` |
+| `super + ctrl + t` | `$HOME/.local/bin/ghostty` |
+| `super + ctrl + shift + t` | `$HOME/.local/bin/ghostty --class=com.r2d2.ghostty.float` |
+| `super + ctrl + alt + t` | `rice-menu` (colour theme picker) |
 | `super + space` | `$HOME/.local/bin/bspwm-wl-apps` |
 | `super + ctrl + space` | `$HOME/.local/bin/bspwm-wl-menu` |
 | `super + d` | `fm-term vifm tiled user` |
@@ -179,11 +195,13 @@ This section is generated from the `K` / `KE` lines in `.config/bspwm-wl/bspwmrc
 | `super + alt + ctrl + shift + d` | `fm-term nnn float sudo` |
 | `super + c` | `$WB/wl-calc` |
 | `super + b` | `chromium-wl` |
+| `super + alt + shift + b` | `chromium-profile pick` (new window in a chosen profile) |
+| `super + alt + shift + t` | `chromium-profile tag` (set/correct the focused window's profile tag) |
 | `super + shift + b` | `bspc rule -a chromium-browser -o state=floating center=on rectangle=1204x1152+0+0 && chromium-wl` |
 | `super + ctrl + b` | `qutebrowser` |
 | `super + ctrl + shift + b` | `bspc rule -a qutebrowser -o state=floating center=on rectangle=1204x1152+0+0 && qutebrowser` |
-| `super + ctrl + e` | `emacs` |
-| `super + ctrl + shift + e` | `bspc rule -a emacs -o state=floating center=on && bspc rule -a Emacs -o state=floating center=on && emacs` |
+| `super + ctrl + e` | `emacsclient -c -a ""` |
+| `super + ctrl + shift + e` | floating `emacsclient -c -a ""` |
 | `super + y` | `foot -e nnn` |
 | `super + m` | `$WB/wl-minimize` |
 | `super + n` | `foot -e nvim` |
@@ -192,15 +210,20 @@ This section is generated from the `K` / `KE` lines in `.config/bspwm-wl/bspwmrc
 | `super + shift + e` | `bspc rule -a dev.zed.Zed -o state=floating center=on rectangle=1600x900+0+0; zed` |
 | `super + v` | `$WB/wl-clip` |
 | `super + alt + c` | `$WB/wl-clip` |
+| `super + alt + shift + c` | `$WB/wl-autocenter toggle` (wide monitor: centre a lone window at 1/3 width) |
 | `super + alt + v` | `pavucontrol` |
 | `super + alt + n` | `$WB/wl-bartui network` |
 | `super + alt + b` | `bt-menu` |
 | `super + alt + p` | `$WB/wl-powermenu` |
-| `super + alt + s` | `$WB/wl-shot area` |
+| `super + alt + x` | `tessen -d rofi` (pass picker) |
 | `super + alt + o` | `$WB/wl-scratchterm` |
 | `super + alt + h` | `pkill -USR1 -x .waybar-real` |
 | `super + alt + u` | `pkill -USR1 -x .waybar-real` |
 | `ctrl + alt + w` | `$WB/wl-barreset` |
+| `super + F1` | `keyhelp-menu` (searchable list of all hotkeys) |
+| `super + F10` | `hermes-portrait-menu` |
+| `super + ctrl + Escape` | `llm-panel menu` (same as the waybar LLM widget) |
+| `super + ctrl + shift + Escape` | `ai-up` (start the local AI services) |
 
 ### session
 
@@ -210,11 +233,10 @@ This section is generated from the `K` / `KE` lines in `.config/bspwm-wl/bspwmrc
 | `ctrl + super + alt + Delete` | `loginctl reboot` |
 | `ctrl + super + alt + q` | `bspc quit` |
 | `super + alt + q` | `bspc quit` |
-| `ctrl + alt + l` | `swaylock -f -c 000000 --indicator-idle-visible --inside-color 000000 --ring-color 1f6f2f --key-hl-color 00ff41 --text-color c0ffc0` |
+| `ctrl + alt + l` | `swaylock` in the active rice colours |
 | `ctrl + super + alt + k` | `bspc node -k` |
-| `ctrl + super + alt + s` | `$HOME/.config/bspwm-wl/bspwmrc` |
-| `super + alt + r` | `$HOME/.config/bspwm-wl/bspwmrc` - reload config |
-| `ctrl + alt + b` | `$HOME/.config/bspwm-wl/bspwmrc && dunstify -u low bspwm-wl 'keys reloaded'` |
+| `ctrl + super + alt + r` | reload `$HOME/.config/bspwm-wl/bspwmrc` |
+| `ctrl + alt + b` | reload the config and notify |
 
 ### media keys
 
@@ -236,41 +258,47 @@ This section is generated from the `K` / `KE` lines in `.config/bspwm-wl/bspwmrc
 |---|---|
 | `super + shift + w` | `$X11B/bspwm-sel kill` |
 | `super + w` | `$X11B/bspwm-sel close` |
-| `super + q` | `bspc rule -a qalculate-gtk -o state=floating center=on && bspc rule -a Qalculate-gtk -o state=floating center=on && qalculate-gtk` |
+| `super + q` | `qalculate-gtk` (floating, centred) |
 | `ctrl + alt + q` | `bspc quit` |
-| `super + shift + alt + w` | `bspc query -N -d -n .window \| xargs -r -I id -n 1 bspc node id -c` |
+| `super + shift + alt + w` | close every window on this desktop |
 | `super + f` | `$X11B/bspwm-sel float` |
-| `super + shift + f` | `bspc node -t ~fullscreen` |
+| `super + shift + f` | `$WB/wl-fullscreen fake` (fullscreen below the bar) |
+| `super + alt + shift + f` | `$WB/wl-fullscreen real` (real fullscreen, bar hidden) |
 | `ctrl + alt + h` | `$WB/wl-hidenode --menu` |
 | `super + p` | `$X11B/bspwm-sel pin` |
 | `super + shift + p` | `bsp-pip` |
 | `super + shift + alt + p` | `bsp-pip --big` |
+| `ctrl + alt + u` | `bspwm-undo restore` (undo the last window move) |
+| `super + Escape` | close a bemenu/rofi/pinentry menu that lost focus |
 
 ### layout
 
 | Keys | Action |
 |---|---|
-| `super + u` | `bspc node @parent -R 90` |
-| `super + ctrl + alt + b` | `bspc node @/ -B` |
+| `super + u` | `bspc node @parent -R 90` (same as Super+R: rotate this split) |
+| `super + r` | rotate this split clockwise |
+| `super + shift + r` | rotate this split back |
+| `super + ctrl + r` | rotate the whole desktop |
+| `super + ctrl + shift + r` | rotate the whole desktop back |
+| `super + ctrl + alt + b` | `bspc node @/ -B` (balance) |
 | `super + ctrl + equal` | `$WB/wl-center` |
 | `super + shift + equal` | `$WB/wl-center fit` |
 | `super + plus` | `$WB/wl-center fit` |
 | `super + a` | `bspc node -f @parent` |
-| `super + shift + a` | `bspc node -f @first.leaf \|\| bspc node -f last.local.leaf` |
+| `super + shift + a` | back down to a leaf window |
 
 ### desktops
 
 | Keys | Action |
 |---|---|
-| `super + bracketleft` | `bspc desktop -f prev` |
-| `super + bracketright` | `bspc desktop -f next` |
-| `super + r` | `bspc node @/ --rotate 90` |
-| `super + shift + r` | `bspc node @/ --rotate -90` |
-| `super + apostrophe` | `bspc desktop -f last` |
-| `super + shift + apostrophe` | `bspc desktop -f last` |
+| `super + bracketleft` | previous desktop on this monitor |
+| `super + bracketright` | next desktop on this monitor |
+| `super + apostrophe` | last desktop |
+| `super + shift + apostrophe` | send the focused window to the last desktop |
+| `super + alt + shift + apostrophe` | send the focused window to the last desktop and follow |
 | `ctrl + super + alt + l` | `$WB/wl-blank` |
-| `super + Prior` | `bspc desktop -f next.local` |
-| `super + Next` | `bspc desktop -f prev.local` |
+| `super + Prior` | next desktop on this monitor |
+| `super + Next` | previous desktop on this monitor |
 | `super + shift + Prior` | `$X11B/bspwm-sel shift next` |
 | `super + shift + Next` | `$X11B/bspwm-sel shift prev` |
 | `super + alt + shift + Prior` | `$X11B/bspwm-sel shiftfollow next` |
@@ -280,37 +308,54 @@ _In the loop below, `$i` is 1-9 or 0, and `$n` is desktop 1-10._
 
 | Keys | Action |
 |---|---|
-| `super + $i` | `bspc desktop -f ^$n` |
-| `super + ctrl + $i` | `bspc node -d ^$n` |
+| `super + $i` | `bspc desktop -f focused:^$n` (focused monitor only) |
+| `super + ctrl + $i` | `bspc node -d focused:^$n` |
 | `super + shift + $i` | `$X11B/bspwm-sel send $i` |
 | `super + alt + shift + $i` | `$X11B/bspwm-sel sendfollow $i` |
+
+### monitors
+
+| Keys | Action |
+|---|---|
+| `super + period` | focus the next monitor (left-to-right, top-to-bottom) |
+| `super + comma` | focus the previous monitor |
+| `super + shift + period` | send the marked/focused window(s) to the next monitor, no follow |
+| `super + shift + comma` | send to the previous monitor, no follow |
+| `super + alt + shift + period` | send to the next monitor and follow |
+| `super + alt + shift + comma` | send to the previous monitor and follow |
+| `super + ctrl + alt + shift + period` | move this workspace's windows to the next monitor |
+| `super + ctrl + alt + shift + comma` | move this workspace's windows to the previous monitor |
+| `super + ctrl + alt + m` | `$WB/wl-monitors pick` (C-3PO: `ctrl + alt + m`) |
 
 ### focus / cycle
 
 | Keys | Action |
 |---|---|
-| `alt + Tab` | `bspc node -f prev.local.!hidden.window` |
-| `alt + shift + Tab` | `bspc node -f next.local.!hidden.window` |
+| `alt + Tab` | `$WB/wl-cycle-local prev` |
+| `alt + shift + Tab` | `$WB/wl-cycle-local next` |
 | `super + Tab` | `$WB/wl-winswitch` |
 | `super + shift + Tab` | `$WB/wl-winswitch` |
-| `super + g` | `$WB/wl-winhint` - on-screen hints: letter = focus, Shift+letter = swap (focused desktops) |
-| `super + alt + shift + g` | `$WB/wl-winpick` - rofi hint list, all desktops |
-| `super + shift + g` | `$WB/wl-winpick local` - same, current desktop only |
-| `super + ctrl + Tab` | `bspc node -f next.local.!hidden.window` |
-| `super + ctrl + shift + Tab` | `bspc node -f prev.local.!hidden.window` |
+| `super + g` | `$WB/wl-winhint` (letter = focus, Shift+letter = swap) |
+| `super + alt + shift + g` | `$WB/wl-winpick` (rofi hint list, all desktops) |
+| `super + shift + g` | `$WB/wl-winpick local` (current desktop only) |
+| `super + ctrl + Tab` | `$WB/wl-cycle-local next` |
+| `super + ctrl + shift + Tab` | `$WB/wl-cycle-local prev` |
+| `super + backslash` | focus the last window |
+| `super + shift + backslash` | swap with the last window |
+| `super + alt + shift + backslash` | swap with the last window and follow |
 
 _In the loops below, `$k` is h/j/k/l or the arrow keys, and `$dir` is west/south/north/east._
 
 | Keys | Action |
 |---|---|
-| `super + $k` | `bspc node -f $dir.!sticky.!hidden.local` |
+| `super + $k` | `$WB/wl-monitors focusdir $dir` (stay on this monitor; at its edge, cross to the monitor in `$dir`) |
 | `super + shift + $k` (repeat) | `$WB/wl-smartmove $dir` |
 | `ctrl + alt + $k` | `bspc node -s $dir.local` |
-| `super + alt + $k` | `$WB/wl-altdir $dir` - floating: edge, tiled: presel |
-| `super + alt + shift + Left` (repeat) | `bspc node focused.floating -v -80 0` |
-| `super + alt + shift + Right` (repeat) | `bspc node focused.floating -v 80 0` |
-| `super + alt + shift + Up` (repeat) | `bspc node focused.floating -v 0 -80` |
-| `super + alt + shift + Down` (repeat) | `bspc node focused.floating -v 0 80` |
+| `super + alt + $k` | `$WB/wl-altdir $dir` (floating: edge, tiled: presel) |
+| `super + alt + shift + Left` (repeat) | move a floating window left 80 px |
+| `super + alt + shift + Right` (repeat) | move a floating window right 80 px |
+| `super + alt + shift + Up` (repeat) | move a floating window up 80 px |
+| `super + alt + shift + Down` (repeat) | move a floating window down 80 px |
 
 ### preselection
 
@@ -318,7 +363,7 @@ _In the loops below, `$k` is h/j/k/l or the arrow keys, and `$dir` is west/south
 |---|---|
 | `super + ctrl + v` | `bspc node -p south` |
 | `super + ctrl + q` | `bspc node -p cancel` |
-| `super + alt + Escape` | `bspc node -p cancel; $WB/wl-smartmove cancel` |
+| `super + alt + Escape` | cancel preselection (also a pending smart-move) |
 | `super + Return` | `$X11B/bspwm-sel toggle` |
 | `super + shift + Escape` | `$X11B/bspwm-sel clear` |
 
@@ -331,12 +376,7 @@ _In the loops below, `$k` is h/j/k/l or the arrow keys, and `$dir` is west/south
 | `super + ctrl + Left` (repeat) | `$X11B/bspwm-cresize shrink h` |
 | `super + ctrl + Right` (repeat) | `$X11B/bspwm-cresize grow h` |
 | `super + KP_Add` (repeat) | `$X11B/bspwm-resize grow` |
-| `super + minus` (repeat) | `$X11B/bspwm-resize shrink` |
 | `super + KP_Subtract` (repeat) | `$X11B/bspwm-resize shrink` |
-| `super + alt + plus` (repeat) | `bspc node -z top_right 20 -20; bspc node -z bottom_left -20 20` |
-| `super + alt + minus` (repeat) | `bspc node -z top_right -20 20; bspc node -z bottom_left 20 -20` |
-| `super + ctrl + plus` (repeat) | `bspc node -z top_left -50 -25; bspc node -z bottom_right 50 25` |
-| `super + ctrl + minus` (repeat) | `bspc node -z top_left 50 25; bspc node -z bottom_right -50 -25` |
 
 ### scratchpad
 
@@ -346,15 +386,17 @@ _In the loops below, `$k` is h/j/k/l or the arrow keys, and `$dir` is west/south
 | `super + shift + s` | `$WB/wl-scratch add` |
 | `super + ctrl + s` | `$WB/wl-scratch remove` |
 
-### desktop rename / equal columns
+### desktop rename / equal columns and rows
 
 | Keys | Action |
 |---|---|
-| `super + ctrl + r` | `$WB/wl-rename` - type a name; "-" or "reset" = default number; Esc cancels |
-| `super + equal` | `$WB/wl-eqkey` - floating: centre, tiled: equal-width columns |
-| `super + KP_Equal` | `$WB/wl-eqkey` - keypad = : same as Super+= |
+| `super + alt + equal` | `$WB/wl-rename` (type a name; `-` or `reset` = default number; Esc cancels) |
+| `super + equal` | `$WB/wl-eqkey` (floating: centre, tiled: equal-width columns) |
+| `super + KP_Equal` | `$WB/wl-eqkey` (keypad `=`: same as Super+=) |
 | `super + shift + KP_Equal` | `$WB/wl-center fit` |
-| `super + ctrl + alt + equal` | `$WB/wl-eqcols -r` - equal columns + equal rows in each column |
+| `super + ctrl + alt + equal` | `$WB/wl-eqcols -r` (equal columns and equal rows in each column) |
+| `super + minus` | `$WB/wl-eqrows` (equal row heights in the focused window's column; keypad minus still shrinks) |
+| `super + shift + minus` | `$WB/wl-eqrows --all` (equal row heights in every column, widths unchanged) |
 
 ### window stacking / minimize / floats / opacity / emoji
 
@@ -366,22 +408,30 @@ _In the loops below, `$k` is h/j/k/l or the arrow keys, and `$dir` is west/south
 | `super + o` | `$WB/wl-opacity` |
 | `super + shift + grave` | `$WB/wl-emoji` |
 | `super + alt + w` | `$WB/wl-wallselect` |
-| `super + ctrl + w` | `$WB/wl-wallpaper toggle` - wallpaper on/off (plain black) |
+| `super + ctrl + w` | `$WB/wl-wallpaper toggle` (wallpaper on/off, plain black) |
 
 ### screenshots
 
+Print takes the focused window, Shift+Print a region, and Super+Shift+Alt+Print the whole screen. Ctrl saves the file, Super opens it in the editor, and both together save and edit.
+
 | Keys | Action |
 |---|---|
-| `Print` | `$WB/wl-shot area` |
-| `shift + Print` | `$WB/wl-shot full` |
-| `super + Print` | `$WB/wl-shot area` |
-| `super + shift + Print` | `$WB/wl-shot window` |
+| `Print` | `$WB/wl-shot window` |
+| `ctrl + Print` | `$WB/wl-shot window save` |
+| `super + Print` | `$WB/wl-shot window edit` |
+| `ctrl + super + Print` | `$WB/wl-shot window save edit` |
+| `shift + Print` | `$WB/wl-shot area` |
+| `ctrl + shift + Print` | `$WB/wl-shot area save` |
+| `super + shift + Print` | `$WB/wl-shot area edit` |
+| `ctrl + super + shift + Print` | `$WB/wl-shot area save edit` |
+| `super + shift + alt + Print` | `$WB/wl-shot full` |
+| `ctrl + super + shift + alt + Print` | `$WB/wl-shot full save` |
 
 Mouse: Super + left-drag moves a window, and Super + right-drag resizes it. Focus follows the mouse, and a click raises the window. The mouse is set up left-handed.
 
 Bar: clicking the dots (󰇙) between the Guix logo and the workspaces opens the window switcher (`wl-winswitch`). In Niri the same dots open the overview (`niri msg action toggle-overview`).
 
-X11 bspwm uses mostly the same keys, listed under [X11 keybindings](#x11-keybindings). Niri's equivalents are in `.config/niri/config.kdl`.
+X11 bspwm uses mostly the same keys, listed under [X11 keybindings](#x11-keybindings). Niri's equivalents are in `.config/niri/config.kdl` (including the Ghostty bindings, which match bspwm-wl on the machines). Super+T still opens `foot` there too.
 
 ## X11 bspwm
 
@@ -409,7 +459,7 @@ Start it from the display manager's **bspwm** entry, or with `startx`/`.xsession
 Requirements:
 
 - **DejaVu Sans Mono**: the text font everywhere, in every session and app (Guix: `font-dejavu`). `.config/fontconfig/fonts.conf` sets it as the default family.
-- **Symbols Nerd Font** (families `Symbols Nerd Font` and `Symbols Nerd Font Mono`): icons in the bar, menus and notifications (polybar and all three waybars). Get `NerdFontsSymbolsOnly.zip` from the [ryanoasis/nerd-fonts releases](https://github.com/ryanoasis/nerd-fonts/releases), unzip it into `~/.local/share/fonts/NerdFontsSymbolsOnly/` and run `fc-cache -f`. Font files are not in this repo.
+- **Symbols Nerd Font** (families `Symbols Nerd Font` and `Symbols Nerd Font Mono`): icons in the bar, menus and notifications (polybar and the bspwm-wl and niri waybars). Get `NerdFontsSymbolsOnly.zip` from the [ryanoasis/nerd-fonts releases](https://github.com/ryanoasis/nerd-fonts/releases), unzip it into `~/.local/share/fonts/NerdFontsSymbolsOnly/` and run `fc-cache -f`. Font files are not in this repo.
 
 Text uses the regular weight (DejaVu calls it *Book*); **Bold** is used only for emphasis.
 
@@ -445,6 +495,8 @@ Apps that do **not** follow the session DPI (fixed sizes, change them by hand):
 | App | Where the size is set |
 |---|---|
 | xterm | `faceSize` in `.Xresources` |
+| foot | `font` / `pad` in `.config/foot/foot.ini` (rice colours via `current/foot.ini`) |
+| Ghostty (on the machines) | `font-family` / `font-size` in `~/.config/ghostty/config` (colours via `rices/current/ghostty.conf`) |
 | zathura | `font` in `.config/zathura/zathurarc` |
 | GTK 2 apps | `gtk-font-name` in `.gtkrc-2.0` |
 | bspwm-wl and niri bars | `font-size` in `.config/bspwm-wl/waybar/style.css`, `.config/niri/waybar/style.css` |

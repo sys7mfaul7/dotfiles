@@ -13,3 +13,6 @@ eval "$(guix package --search-paths \
 
 # Prepend setuid programs.
 export PATH=/run/setuid-programs:$PATH
+
+# Keep user scripts first (guix --search-paths above replaces PATH)
+export PATH="$HOME/.local/bin:$PATH"
