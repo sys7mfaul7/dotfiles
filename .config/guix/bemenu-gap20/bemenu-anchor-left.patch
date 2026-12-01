@@ -1,0 +1,38 @@
+--- a/lib/renderers/wayland/window.c	2026-11-03 17:11:33.187105712 +0000
++++ b/lib/renderers/wayland/window.c	2026-11-03 17:11:33.191105694 +0000
+@@ -329,6 +329,17 @@
+     exit(1);
+ }
+ 
++/* local patch (r2d2): BEMENU_ANCHOR_LEFT=1 pins a narrowed menu (-M / -W) to the
++ * output's left edge instead of centring it. Only used once a width is set. */
++static uint32_t
++final_anchor(struct window *window)
++{
++    const char *e = getenv("BEMENU_ANCHOR_LEFT");
++    if (e && *e && *e != '0' && (window->hmargin_size > 0 || window->width_factor != 0))
++        return window->align_anchor & ~ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT;
++    return window->align_anchor;
++}
++
+ static uint32_t
+ get_window_width(struct window *window)
+ {
+@@ -372,7 +383,7 @@
+     window->hmargin_size = margin;
+     window->width_factor = factor;
+ 
+-    zwlr_layer_surface_v1_set_anchor(window->layer_surface, window->align_anchor);
++    zwlr_layer_surface_v1_set_anchor(window->layer_surface, final_anchor(window));
+     zwlr_layer_surface_v1_set_size(window->layer_surface, get_window_width(window), window->height);
+ 
+     wl_surface_commit(window->surface);
+@@ -389,7 +400,7 @@
+ 
+     window->align_anchor = get_align_anchor(window->align);
+ 
+-    zwlr_layer_surface_v1_set_anchor(window->layer_surface, window->align_anchor);
++    zwlr_layer_surface_v1_set_anchor(window->layer_surface, final_anchor(window));
+     wl_surface_commit(window->surface);
+     wl_display_roundtrip(display);
+ }
