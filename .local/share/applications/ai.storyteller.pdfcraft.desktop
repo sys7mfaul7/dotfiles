@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=PdfCraft
+GenericName=PDF Editor
+Comment=Read, organize, combine, split and secure PDFs
+Exec=/home/USER/.local/bin/pdfcraft %U
+Icon=ai.storyteller.pdfcraft
+Terminal=false
+StartupNotify=true
+StartupWMClass=ai.storyteller.pdfcraft
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;
+MimeType=application/pdf;
