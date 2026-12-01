@@ -1,0 +1,14 @@
+# Guix roots that must resolve after a deploy.  Used by bootstrap/post-deploy.sh.
+# Fields are TAB-separated:  name  kind  path  source  need
+#   kind  profile = built with `guix package -p PATH -m SOURCE`   (PATH is a profile link)
+#         build   = built with `guix build -r PATH -f SOURCE`    (PATH is a GC root symlink)
+#   source  path relative to the repo, or ~/... for files that install.sh puts in $HOME
+#   need    required = must exist;  optional = only checked when PATH already exists
+# @HOST@ in a path is replaced by the short hostname.  A path may carry "=ALIAS": after building
+# PATH, ALIAS is made a symlink to it (bspwm-wl keeps a per-host profile behind a stable name).
+# Roots are machine-specific: the links live in $HOME and are gitignored, never committed.
+winhint	profile	~/.guix-extra-profiles/winhint/winhint	bootstrap/guix/winhint-manifest.scm	required
+flatpak	profile	~/.guix-extra-profiles/flatpak/flatpak	bootstrap/guix/flatpak-manifest.scm	required
+bemenu-gap20	build	~/.local/lib/bemenu-gap20-root	~/.config/guix/bemenu-gap20/bemenu-gap20.scm	required
+bspwm-wl-libs	profile	~/.local/opt/bspwm-wl/gcroot-@HOST@=~/.local/opt/bspwm-wl/gcroot	bootstrap/guix/bspwm-wl-gcroot-manifest.scm	optional
+llama-libs	profile	~/.local/opt/llama-libs-profile	bootstrap/guix/llama-libs-manifest.scm	optional

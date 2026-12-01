@@ -4,6 +4,7 @@
 #   ./install.sh --copy     copy files instead of symlinking
 #   ./install.sh --dry-run  show what would happen, change nothing
 #   ./install.sh [--copy] path ...   only install the given repo paths (e.g. .config/bspwm-wl)
+# bootstrap/ (post-deploy.sh and its data) is never installed into $HOME; run it from the repo.
 # Anything already in the way is MOVED to ~/.dotfiles-backup-<timestamp>/ first.
 # Nothing is ever deleted.
 # Files containing the placeholder /home/USER (for programs that cannot expand
@@ -30,7 +31,7 @@ cd "$REPO"
 list() {
   if [ -d .git ] && command -v git >/dev/null; then git ls-files -- "$@"
   else find "${@:-.}" -type f -o -type l | sed 's|^\./||'; fi |
-  grep -v -x -e README.md -e install.sh -e .gitignore
+  grep -v -x -e README.md -e install.sh -e .gitignore | grep -v '^bootstrap/'
 }
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 # escape $HOME for use as a sed replacement
@@ -62,3 +63,4 @@ done
 fc-list : family 2>/dev/null | grep -q "Symbols Nerd Font" ||
   echo "Note: the X11 bar needs Symbols Nerd Font (NerdFontsSymbolsOnly.zip, see README)."
 echo "Done ($MODE mode). Log out and back in (or reload bspwm-wl) to pick up changes."
+[ "$DRY" = 1 ] || [ ! -x "$REPO/bootstrap/post-deploy.sh" ] || echo "Next: $REPO/bootstrap/post-deploy.sh --check   (Guix roots, flatpak apps, fonts, LibreOffice; see README, Deploy)"

@@ -136,3 +136,20 @@ __pycache__/
 
 # file-manager bookmarks are machine-local (may name client folders)
 .config/gtk-3.0/bookmarks
+
+# Guix roots are machine-specific symlinks into /gnu/store: never commit them.
+# bootstrap/post-deploy.sh rebuilds them from bootstrap/guix-roots.tsv on each machine.
+.guix-extra-profiles/
+.guix-profile
+.guix-home
+.dotfiles-stale-roots/
+.local/lib/*-root
+.local/lib/*-root.*
+.local/opt/*/gcroot
+.local/opt/*/gcroot-*
+.local/opt/*-profile
+.local/opt/*-libs
+.local/opt/binlibs
+*-[0-9]*-link
+gcroot
+gcroot-*

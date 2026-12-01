@@ -1,0 +1,28 @@
+# Office-compatible font files kept in ~/.local/share/fonts/office (bootstrap/post-deploy.sh).
+# Format:  need  file-name     need = required | optional
+# The files are copied from a font package found on the machine: the system profile (Liberation),
+# ~/.guix-profile, or the freedesktop Flatpak runtime (Carlito and Caladea; installed with the ArtCraft
+# apps). Fonts are never stored in this repo.
+# Gelasio is in neither: it is optional and only copied when already present.
+required	Carlito-Regular.ttf
+required	Carlito-Bold.ttf
+required	Carlito-Italic.ttf
+required	Carlito-BoldItalic.ttf
+required	LiberationSans-Regular.ttf
+required	LiberationSans-Bold.ttf
+required	LiberationSans-Italic.ttf
+required	LiberationSans-BoldItalic.ttf
+required	LiberationSerif-Regular.ttf
+required	LiberationSerif-Bold.ttf
+required	LiberationSerif-Italic.ttf
+required	LiberationSerif-BoldItalic.ttf
+required	LiberationMono-Regular.ttf
+required	LiberationMono-Bold.ttf
+required	LiberationMono-Italic.ttf
+required	LiberationMono-BoldItalic.ttf
+optional	Caladea-Regular.ttf
+optional	Caladea-Bold.ttf
+optional	Caladea-Italic.ttf
+optional	Caladea-BoldItalic.ttf
+optional	Gelasio.ttf
+optional	Gelasio-Italic.ttf

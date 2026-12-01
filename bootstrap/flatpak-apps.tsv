@@ -1,0 +1,6 @@
+# ArtCraft Flatpaks (storytold GitHub releases), installed by bootstrap/post-deploy.sh --apply.
+# TAB-separated:  app-id  version  url  sha256   (the download is verified before `flatpak install`)
+ai.storyteller.wordcraft	0.7.0	https://github.com/storytold/wordcraft/releases/download/v0.7.0/wordcraft-0.7.0-linux-x86_64.flatpak	3a957a7c5f25623ca3b644475f8078e2e05e95c06676dad18613e6c7d5c0c0f7
+ai.storyteller.gridcraft	0.7.0	https://github.com/storytold/gridcraft/releases/download/v0.7.0/gridcraft-0.7.0-linux-x86_64.flatpak	23b23a6620ad734fb449c112564f3ec0028adbc4bc368d8728e4ab61beb53b14
+ai.storyteller.deckcraft	0.7.0	https://github.com/storytold/deckcraft/releases/download/v0.7.0/deckcraft-0.7.0-linux-x86_64.flatpak	d2b283e374e0f16551868feb888a98018da1067d52daadc63c7d9d500ad6b3b5
+ai.storyteller.pdfcraft	0.8.0	https://github.com/storytold/pdfcraft/releases/download/v0.8.0/pdfcraft-0.8.0-linux-x86_64.flatpak	953545e337b7be95ddd62533b4fa065e1f3c60a5fd0b3e2c65f02317f78b1ad0
