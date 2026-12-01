@@ -16,20 +16,22 @@ There is no River or Sway user session. A leftover `river-menu` helper and `duns
 
 Retro green-on-black is the master theme. The other rices are colour maps of it; these are their main role colours (from each theme's generated `map.tsv`, Selection from its `select_bg`):
 
-| Role | Monochrome Green | Monochrome Orange | Monochrome Blue | Azure Glow | GitHub Dark | R2-D2 |
-|---|---|---|---|---|---|---|
-| Background | `#000000` | `#000000` | `#000000` | `#0a0e14` | `#010409` | `#010409` |
-| Text | `#c0ffc0` | `#ffe0b0` | `#c0ecff` | `#a9dfff` | `#e6edf3` | `#c1c3c9` |
-| Accent | `#00ff41` | `#ffb000` | `#00b4ff` | `#00bfff` | `#4493f8` | `#4a8cff` |
-| Selection | `#1f6f2f` | `#6f561f` | `#1f566f` | `#00bfff` | `#29558c` | `#00aaff` |
-| Dim | `#4f7f5a` | `#847452` | `#577b8c` | `#355a66` | `#9198a1` | `#848ea4` |
-| Charcoal panels | `#0a0e14` | `#14110a` | `#0a1114` | `#101820` | `#0d1117` | `#0d1117` |
+| Role | Monochrome Green | Monochrome Orange | Monochrome Blue | Azure Glow | GitHub Dark | R2-D2 | C-3PO |
+|---|---|---|---|---|---|---|---|
+| Background | `#000000` | `#000000` | `#000000` | `#0a0e14` | `#010409` | `#010409` | `#0a0806` |
+| Text | `#c0ffc0` | `#ffe0b0` | `#c0ecff` | `#a9dfff` | `#e6edf3` | `#c1c3c9` | `#e8dcc0` |
+| Accent | `#00ff41` | `#ffb000` | `#00b4ff` | `#00bfff` | `#4493f8` | `#4a8cff` | `#d4a017` |
+| Selection | `#1f6f2f` | `#6f561f` | `#1f566f` | `#00bfff` | `#29558c` | `#00aaff` | `#e6b422` |
+| Dim | `#4f7f5a` | `#847452` | `#577b8c` | `#355a66` | `#9198a1` | `#848ea4` | `#a08c6a` |
+| Charcoal panels | `#0a0e14` | `#14110a` | `#0a1114` | `#101820` | `#0d1117` | `#0d1117` | `#14110b` |
 
-Rule per theme (`theme.conf`): Monochrome Orange hue 41, Monochrome Blue hue 199, Azure Glow hue 195 (azure rule), GitHub Dark hue 213, R2-D2 hue 221. R2-D2 also sets `ws_fg = c1c3c9`: the active waybar workspace is bold text with no highlight, while the taskbar and menus keep the blue selection.
+Rule per theme (`theme.conf`): Monochrome Orange hue 41, Monochrome Blue hue 199, Azure Glow hue 195 (azure rule), GitHub Dark hue 213, R2-D2 hue 221, C-3PO hue 43 (azure rule; a gold and brass variant of R2-D2, selection is gold with black text). R2-D2 also sets `ws_fg = c1c3c9`: the active waybar workspace is bold text with no highlight, while the taskbar and menus keep the blue selection.
 
-**Theme switcher (`rice`).** Green is the master theme; the other themes (Monochrome Orange/Blue, Azure Glow, GitHub Dark, R2-D2) are one-to-one colour maps of it, kept in `.config/rices/<theme>/theme.conf`. `rice set <theme>` rewrites only the colour tokens of the files listed in `.config/rices/managed.list` and reloads what can reload live (waybar, borders, dunst, tray icons via `rice-tray`). `rice-menu` picks one from a menu. After a fresh install run `rice build` once (it generates each theme's `map.tsv`, `palette.sh`, `foot.ini`, `ui.sh` and `waybar.css`, which are not in git). On r2-d2 and C-3PO, `rice build` / `rice set` also write a `ghostty.conf` fragment that Ghostty includes. Edit colours only while green is active, then `rice scan && rice build`. Wallpapers are not in the repo; each theme looks for `wallpaper.jpg` in its folder (see `.config/rices/README.md`). The files in this repo are the green versions.
+**Theme switcher (`rice`).** Green is the master theme; the other themes (Monochrome Orange/Blue, Azure Glow, GitHub Dark, R2-D2, C-3PO) are one-to-one colour maps of it, kept in `.config/rices/<theme>/theme.conf`. `rice set <theme>` rewrites only the colour tokens of the files listed in `.config/rices/managed.list` and reloads what can reload live (waybar, borders, dunst, tray icons via `rice-tray`). `rice-menu` picks one from a menu. After a fresh install run `rice build` once (it generates each theme's `map.tsv`, `palette.sh`, `foot.ini`, `ui.sh` and `waybar.css`, which are not in git). On r2-d2 and C-3PO, `rice build` / `rice set` also write a `ghostty.conf` fragment that Ghostty includes. Edit colours only while green is active, then `rice scan && rice build`. Wallpapers are not in the repo; each theme looks for `wallpaper.jpg` in its folder (see `.config/rices/README.md`). The files in this repo are the green versions.
 
-A C-3PO gold/brass rice also lives on both machines (not in this repo). At bspwm-wl start, `rice-host` reads `~/.config/rices/hosts.conf` and switches to the host's theme if needed (`r2-d2`/`r2d2` → r2d2, `c-3po`/`c3po` → c3po).
+The theme switcher also reaches the office apps. `lo-h4ck3r-black` writes the current palette into LibreOffice's "h4ck3r" Application Colors scheme (when LibreOffice is open it only queues the change; the `libreoffice` and `soffice` wrappers apply it at the next start). `rice-craft-theme` sets the light/dark mode of the ArtCraft Flatpaks (WordCraft, GridCraft, DeckCraft, PdfCraft) from the theme's background; their wrappers (`wordcraft`, `gridcraft`, `deckcraft`, `pdfcraft`) call it before launching. `rice set` runs both.
+
+At bspwm-wl start, `rice-host` reads `~/.config/rices/hosts.conf` and switches to the host's theme if needed (`r2-d2`/`r2d2` → r2d2, `c-3po`/`c3po` → c3po).
 
 **Theme gallery** (same demo layout, one per rice; the backgrounds are solid colours, not the theme wallpapers):
 
@@ -109,9 +111,10 @@ The repo mirrors `$HOME`, so every path here is the path it installs to.
   bspwm-wl/      bspwmrc, rules, flags, bin/ (wl-* helpers), waybar/, rofi/, wallselect.lua, solid/
   bspwm/         X11 session: bspwmrc, theme, sxhkdrc, polybar/, rofi/, scripts/
   niri/          config.kdl, waybar/, bin/
-  fontconfig/    fonts.conf (DejaVu Sans Mono as the default family), conf.d (emoji)
+  fontconfig/    fonts.conf (DejaVu Sans Mono as the default family), conf.d (emoji, MS Office font aliases)
   xdg-desktop-portal(-wlr)/   screen-sharing portal config
   foot/ nvim/ doom/ zed/ qutebrowser/ vifm/ nnn/plugins/ mpv/ dunst/ gtk-3.0/ gtk-4.0/ qt5ct/ qt6ct/ ...
+bootstrap/       post-deploy.sh and its data (Guix manifests, Flatpak pins, fonts list, LibreOffice defaults); not installed into $HOME
 .local/bin/      launchers and helpers (rice, rice-menu, rice-tray, bemenu wrappers, chromium-profile, bsp-pip, bsp-pin, bspwm-sel, chromium-wl, floorp, slack, ...)
 .local/share/    applications/*.desktop, wayland-sessions, wallpapers (two), icons/hicolor + Papirus-Dark tray overrides, emoji
 guix-config/       sample system config.scm, my-packages/ (local Guix channel: fonts, niri-session...), NOTES.md
@@ -132,9 +135,48 @@ cd ~/dotfiles
 # or: ./install.sh .config/bspwm-wl .local/bin   # just some parts
 ```
 
-Anything already in the way is moved to `~/.dotfiles-backup-<timestamp>/`. Nothing is deleted. `README.md`, `install.sh` and `.gitignore` are not installed. Files that contain the placeholder `/home/USER` are always copied, with the placeholder replaced by your `$HOME`.
+Anything already in the way is moved to `~/.dotfiles-backup-<timestamp>/`. Nothing is deleted. `README.md`, `install.sh`, `.gitignore` and `bootstrap/` are not installed into `$HOME`. Files that contain the placeholder `/home/USER` are always copied, with the placeholder replaced by your `$HOME`.
 
 `./install.sh` will install the `.profile` / `.bash_profile` PATH lines above. It will not install Ghostty or herdr configs, because those are not in this repo. Log out and back in (or open a new login shell) after install so the PATH change is picked up.
+
+## Deploy
+
+`install.sh` only places files. Some things cannot travel as files, and copying them from another machine leaves **dangling `/gnu/store` symlinks**: Guix profiles and `guix build -r` roots are links into the store of the machine that built them. `bootstrap/post-deploy.sh` finishes the job on a new or migrated machine. It is POSIX sh, idempotent, never uses sudo, and backs up anything it replaces as `<file>.bak-postdeploy-<time>`.
+
+```sh
+git clone https://github.com/sys7mfaul7/dotfiles ~/dotfiles
+cd ~/dotfiles
+./install.sh                                  # 1. place the files
+guix pull                                     # 2. (new Guix machine) and reconfigure, see "Guix System" below
+bootstrap/post-deploy.sh --check              # 3. read-only health report, changes nothing
+bootstrap/post-deploy.sh --plan               #    what is wrong + the exact guix commands (default mode)
+bootstrap/post-deploy.sh --apply              # 4. fonts, fontconfig, launcher overrides, flatpak shim and apps, LibreOffice settings
+bootstrap/post-deploy.sh --apply --guix       #    also run the guix commands (opt-in; see below)
+bootstrap/post-deploy.sh --check              # 5. should now end with "0 problems"
+```
+
+`--only roots,flatpak,desktop,fonts,libreoffice,keys` limits it to some steps. `--check` exits 1 if anything is broken, so it also works as a post-clone test.
+
+| Step | What it does |
+|---|---|
+| `roots` | Reads `bootstrap/guix-roots.tsv` and tests every root with `[ -e ]` (which sees a link into a missing store item as dangling). For each missing or dangling root it prints the rebuild commands: stale links are moved to `~/.dotfiles-stale-roots/<time>/` (never deleted), then `guix package -p <profile> -m <manifest>` or `guix build -r <root> -f <file>`. The manifests are in `bootstrap/guix/`. Dangling links it does not know about are listed as warnings. It runs guix only with `--guix`: the commands are yours to run, and a stale link is never removed silently. |
+| `flatpak` | Checks the `flatpak` profile and the `~/.local/bin/flatpak` shim, adds the user Flathub remote, and installs the ArtCraft apps pinned in `bootstrap/flatpak-apps.tsv`. Each download is verified against its sha256 before `flatpak install`; a mismatch stops that app. |
+| `desktop` | Installs the `ai.storyteller.*.desktop` overrides (Flatpak's own entries point at a path that does not exist here) and checks that `bspwm-wl-apps` puts `~/.local/share` first in `XDG_DATA_DIRS`, so the overrides win in the Super+Space menu. |
+| `fonts` | Copies the Office-compatible fonts (Carlito, Caladea, Liberation; list in `bootstrap/office-fonts.list`) into `~/.local/share/fonts/office` from a font package found on the machine (system profile or the Flatpak runtime), installs the `Calibri -> Carlito` style aliases from `.config/fontconfig/conf.d/30-ms-office-aliases.conf`, and runs `fc-cache`. Fonts are never stored in this repo. |
+| `libreoffice` | Merges docx, xlsx and pptx as the default save formats (`bootstrap/libreoffice-defaults.xcu.items`) and runs `lo-h4ck3r-black` for the rice colours. Only while LibreOffice is **not** running, because it rewrites `registrymodifications.xcu` on exit. Start LibreOffice once first on a fresh machine so the file exists. |
+| `keys` | Check only: what the key bindings depend on. Super+G (`wl-winhint`: the winhint profile must import Gtk 3 and GtkLayerShell), Super+Shift+G, Super+Alt+Shift+G and Super+Tab (`wl-winpick`, `wl-winswitch`: `bspc`, `jq`, the patched `bemenu`), Super+Space (`j4-dmenu-desktop`, `foot`), Super+D (`fm-term`, `vifm`) and the rice helpers. |
+
+Guix roots after a deploy (all machine-specific, all under `$HOME`):
+
+| Root | Used by | Rebuild |
+|---|---|---|
+| `~/.guix-extra-profiles/winhint/winhint` | Super+G, `wl-winhint` | `guix package -p ~/.guix-extra-profiles/winhint/winhint -m bootstrap/guix/winhint-manifest.scm` |
+| `~/.local/lib/bemenu-gap20-root` | every bemenu menu (the `bemenu` and `bemenu-run` wrappers) | `guix build -r ~/.local/lib/bemenu-gap20-root -f ~/.config/guix/bemenu-gap20/bemenu-gap20.scm` |
+| `~/.guix-extra-profiles/flatpak/flatpak` | the `flatpak` shim, the ArtCraft apps | `guix package -p ~/.guix-extra-profiles/flatpak/flatpak -m bootstrap/guix/flatpak-manifest.scm` |
+| `~/.local/opt/bspwm-wl/gcroot` | `bspc` and the bspwm-wl binaries (private repo) | `guix package -p ~/.local/opt/bspwm-wl/gcroot-$(hostname) -m bootstrap/guix/bspwm-wl-gcroot-manifest.scm`, then `ln -sfn gcroot-$(hostname) ~/.local/opt/bspwm-wl/gcroot` |
+| `~/.local/opt/llama-libs-profile` | optional, llama.cpp builds | `guix package -p ~/.local/opt/llama-libs-profile -m bootstrap/guix/llama-libs-manifest.scm` |
+
+These links, `/gnu/store` symlinks, `*-N-link` profile generations and `*-root` build links are in `.gitignore` and must never be committed. `post-deploy.sh --check` also fails if the repo tracks a symlink into `/gnu/store`. The bspwm-wl binaries themselves come from the private bspwm-wl repo; this repo only keeps the manifest for the libraries they run against. Add a new root by adding a line to `bootstrap/guix-roots.tsv` and its manifest to `bootstrap/guix/`.
 
 ### Machine-specific values
 
