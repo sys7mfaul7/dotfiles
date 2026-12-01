@@ -1,2 +1,4 @@
 #!/bin/sh
+# rice: keep the app light/dark setting in step with the current rice theme
+[ -x "$HOME/.local/bin/rice-craft-theme" ] && "$HOME/.local/bin/rice-craft-theme" --quiet >/dev/null 2>&1
 exec flatpak run ai.storyteller.pdfcraft "$@"

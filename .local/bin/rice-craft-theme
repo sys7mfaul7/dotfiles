@@ -1,0 +1,35 @@
+#!/bin/sh
+# rice-craft-theme : match the ArtCraft Flatpak apps (WordCraft, GridCraft, DeckCraft, PdfCraft)
+# to the current rice theme. These apps are egui programs with a FIXED palette: the only
+# appearance setting they have is light / dark (WordCraft "theme", GridCraft "dark",
+# DeckCraft "brightness"; PdfCraft follows the system setting). So this picks dark or light
+# from the theme's background (C_BG in ~/.config/rices/current/palette.sh) and writes it.
+# Called by `rice set` and by the *craft wrappers (idempotent; skips an app while it runs,
+# because the apps rewrite their settings on exit). Usage: rice-craft-theme [--quiet]
+Q=0; [ "$1" = "--quiet" ] && Q=1
+say() { [ "$Q" = 1 ] || echo "rice-craft-theme: $*"; }
+P=${RICE_PALETTE:-$HOME/.config/rices/current/palette.sh}
+[ -r "$P" ] || { say "no palette $P"; exit 0; }
+BG=$(sed -n "s/^C_BG='#\([0-9a-fA-F]\{6\}\)'.*/\1/p" "$P" | head -1)
+[ -n "$BG" ] || { say "no C_BG in $P"; exit 0; }
+DARK=$(awk -v h="$BG" 'BEGIN{r=strtonum("0x" substr(h,1,2));g=strtonum("0x" substr(h,3,2));b=strtonum("0x" substr(h,5,2)); print ((0.2126*r+0.7152*g+0.0722*b)/255 < 0.5) ? 1 : 0}')
+if [ "$DARK" = 1 ]; then WC=dark; GC=true; DC=dark; else WC=light; GC=false; DC=light; fi
+V=${RICE_VAR:-$HOME/.var/app}
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+# set FILE PATTERN REPLACEMENT APP : sed one line, only if it differs, only if the app is closed
+set_one() {
+  f=$1; pat=$2; rep=$3; app=$4
+  [ -f "$f" ] || return 0
+  if [ -z "$RICE_VAR" ] && pgrep -f "/app/bin/$app|ai\.storyteller\.$app" >/dev/null 2>&1; then say "$app is open, skipped (it applies at next launch)"; return 0; fi
+  n=$(grep -c "$pat" "$f"); [ "$n" = 1 ] || { say "$app: expected 1 match for $pat in $f, found $n; left alone"; return 0; }
+  sed "s/$pat/$rep/" "$f" > "$f.tmp.$$" || { rm -f "$f.tmp.$$"; return 1; }
+  if [ "$(md5sum < "$f")" = "$(md5sum < "$f.tmp.$$")" ]; then rm -f "$f.tmp.$$"; return 0; fi
+  [ "$(wc -l < "$f")" = "$(wc -l < "$f.tmp.$$")" ] || { say "$app: line count changed, aborted"; rm -f "$f.tmp.$$"; return 1; }
+  cp -p "$f" "$f.bak-rice-$TS" && chmod "$(stat -c %a "$f")" "$f.tmp.$$" && mv "$f.tmp.$$" "$f" && say "$app: set to $WC/$GC/$DC"
+  ls -1t "$f".bak-rice-* 2>/dev/null | sed -n '4,$p' | while read -r o; do rm -f "$o"; done
+}
+set_one "$V/ai.storyteller.wordcraft/config/wordcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.gridcraft/config/gridcraft/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
+set_one "$V/ai.storyteller.deckcraft/config/deckcraft/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
+say "theme background #$BG -> $WC"
+exit 0

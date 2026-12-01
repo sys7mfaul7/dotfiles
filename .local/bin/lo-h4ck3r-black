@@ -1,10 +1,22 @@
 #!/bin/sh
-# Apply h4ck3r black/green LibreOffice colors. Run with LibreOffice CLOSED.
-X=$HOME/.config/libreoffice/4/user/registrymodifications.xcu
-if pgrep -x soffice.bin >/dev/null; then echo "LibreOffice is running; close it first (it rewrites this file on exit)."; exit 1; fi
-[ -f "$X.bak-black" ] || cp "$X" "$X.bak-black"
+# Apply the current rice theme to LibreOffice's "h4ck3r" Application Colors scheme.
+# The colour integers below (and the "ints:" comment) are rewritten by `rice set`
+# (modes loint/lopair in managed.list), so this file is the palette for the current theme.
+# LibreOffice rewrites registrymodifications.xcu on exit, so the xcu is only edited while
+# soffice.bin is NOT running. If it is running, a marker is queued instead and the
+# libreoffice/soffice wrappers apply it at the next start.
+# Env: RICE_LO_XCU=<file> targets another xcu (testing; skips the running check).
+X=${RICE_LO_XCU:-$HOME/.config/libreoffice/4/user/registrymodifications.xcu}
+Q=${XDG_STATE_HOME:-$HOME/.local/state}/rice/lo-pending
+if [ -z "$RICE_LO_XCU" ] && pgrep -x soffice.bin >/dev/null; then
+  mkdir -p "${Q%/*}" && date +%s > "$Q"
+  echo "LibreOffice is open: colours queued, applied next time it starts (or run lo-h4ck3r-black after closing it)."; exit 0
+fi
+[ -f "$X" ] || { echo "lo-h4ck3r-black: no $X"; exit 1; }
+TS=$(date -u +%Y%m%dT%H%M%SZ); T="$X.tmp.$$"
+cp -p "$X" "$X.bak-rice-$TS" || exit 1
 S="/org.openoffice.Office.UI/ColorScheme/ColorSchemes/org.openoffice.Office.UI:ColorScheme['h4ck3r']"
-grep -v "ColorScheme\['h4ck3r'\]\|CurrentColorScheme\|oor:name=\"ApplicationAppearance\"\|oor:name=\"SymbolStyle\"" "$X" | grep -v '^</oor:items>' > "$X.tmp"
+grep -v "ColorScheme\['h4ck3r'\]\|CurrentColorScheme\|oor:name=\"ApplicationAppearance\"\|oor:name=\"SymbolStyle\"" "$X" | grep -v '^</oor:items>' > "$T"
 c() { printf '<item oor:path="%s/%s"><prop oor:name="Color" oor:op="fuse"><value>%s</value></prop></item>\n' "$S" "$1" "$2"; }
 # ints: 000000=0 c0ffc0=12648384 00ff41=65345 1f6f2f=2060079 4f7f5a=5209946 1a2a1f=1714719 0f1f14=991508
 {
@@ -23,4 +35,9 @@ echo '<item oor:path="/org.openoffice.Office.UI/ColorScheme"><prop oor:name="Cur
 echo '<item oor:path="/org.openoffice.Office.Common/Appearance"><prop oor:name="ApplicationAppearance" oor:op="fuse"><value>2</value></prop></item>'
 echo '<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="SymbolStyle" oor:op="fuse"><value>colibre_dark</value></prop></item>'
 echo '</oor:items>'
-} >> "$X.tmp" && mv "$X.tmp" "$X" && echo "applied"
+} >> "$T" || { rm -f "$T"; exit 1; }
+if command -v xmlwf >/dev/null 2>&1 && [ -n "$(xmlwf "$T" 2>&1)" ]; then echo "lo-h4ck3r-black: result is not well-formed XML, xcu left untouched"; rm -f "$T"; exit 1; fi
+chmod "$(stat -c %a "$X")" "$T" && mv "$T" "$X" || { rm -f "$T"; exit 1; }
+rm -f "$Q"
+ls -1t "$X".bak-rice-* 2>/dev/null | sed -n '6,$p' | while read -r o; do rm -f "$o"; done
+echo "applied"

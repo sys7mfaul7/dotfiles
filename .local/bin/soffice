@@ -1,3 +1,5 @@
 #!/bin/sh
+# rice: apply LibreOffice colours that were queued while it was open
+[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/rice/lo-pending" ] && [ -x "$HOME/.local/bin/lo-h4ck3r-black" ] && "$HOME/.local/bin/lo-h4ck3r-black" >/dev/null 2>&1
 export SAL_USE_VCLPLUGIN=gtk3
 exec /run/current-system/profile/bin/soffice "$@"

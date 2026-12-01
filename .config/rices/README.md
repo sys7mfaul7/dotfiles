@@ -9,6 +9,9 @@ the way Omarchy theme switching works.
 | Monochrome Orange | monochrome-orange | IBM amber CRT                                 |
 | Monochrome Blue   | monochrome-blue   | neon blue on black                            |
 | Azure Glow        | azure-glow        | GitHub-dark / lunaperche / azureglow style, bg 010409 |
+| GitHub Dark       | github-dark       | dark navy GitHub palette (the first "Azure Glow") |
+| R2-D2             | r2d2              | blue/silver variant of Azure Glow, bg 010409 |
+| C-3PO             | c3po              | gold/brass variant of R2-D2, bg 0a0806 |
 
 ## Usage
 
