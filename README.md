@@ -83,7 +83,7 @@ All media below was recorded in a separate headless bspwm-wl instance with demo 
 - waybar tooltips (`.local/bin/waybar-tips`): bluetooth (adapter, connected devices with battery/codec), volume (default output/input, other devices, playback and recording apps), media players and a user card (host, uptime, kernel, Guix generations, session, load);
 - on r2-d2 and C-3PO, waybar also has a GPU/memory widget (`.local/bin/waybar-gpu`) and a bot-cli widget (this host's bots); those helpers and the extra modules are on the machines and are not in the waybar config checked in here;
 - window titles as "App: title" (e.g. `Brave: page`, `foot: btop`) in the bar and the pickers, cut to fit the monitor width (`wl-wintitle`, `wintitle.jq`; bash sets the terminal title in `prompt.sh`);
-- login screen follows the wallpaper: `wl-wallpaper` copies the current wallpaper to `/var/lib/greeter-bg`, which the LightDM greeter uses (`guix-config/config.scm`, `greeter-bg` service).
+- login screen follows the wallpaper: `wl-wallpaper` copies the current wallpaper to `/var/lib/greeter-bg`, which the LightDM greeter uses (the `greeter-bg` service in each host's Guix system config).
 
 The full key list is in [bspwm-wl keybindings](#bspwm-wl-keybindings).
 
@@ -117,12 +117,11 @@ The repo mirrors `$HOME`, so every path here is the path it installs to.
 bootstrap/       post-deploy.sh and its data (Guix manifests, Flatpak pins, fonts list, LibreOffice defaults); not installed into $HOME
 .local/bin/      launchers and helpers (rice, rice-menu, rice-tray, bemenu wrappers, chromium-profile, bsp-pip, bsp-pin, bspwm-sel, chromium-wl, floorp, slack, ...)
 .local/share/    applications/*.desktop, wayland-sessions, wallpapers (two), icons/hicolor + Papirus-Dark tray overrides, emoji
-guix-config/       sample system config.scm, my-packages/ (local Guix channel: fonts, niri-session...), NOTES.md
 ```
 
 Waybar configs live under the session that uses them (`.config/bspwm-wl/waybar`, `.config/niri/waybar`), not in `.config/waybar`. Polybar is under `.config/bspwm/polybar`. rofi themes are under both `.config/bspwm-wl/rofi` and `.config/bspwm/rofi`. bemenu is launched through wrappers in `.local/bin` (plus a Guix patch in `.config/guix/bemenu-gap20`).
 
-Host-only, not in this repo: `~/.config/ghostty`, `~/.config/herdr`, `rice-host`, `~/.config/rices/hosts.conf`, and `.local/bin/waybar-gpu`. Live Guix System configs also live in host-specific trees outside this repo; `guix-config/` here is a sample that still uses the placeholders `myhost` and `user`.
+Host-only, not in this repo: `~/.config/ghostty`, `~/.config/herdr`, `rice-host`, `~/.config/rices/hosts.conf`, and `.local/bin/waybar-gpu`. Guix System configs are not in this repo either; each desktop keeps its system config in its own private, host-specific tree.
 
 ## Install
 
@@ -192,17 +191,16 @@ List them any time with `git grep -l /home/USER`.
 
 Other values to set for your own machine:
 
-- `guix-config/config.scm`: host name (`myhost`), login name (`user`) and `home-directory` (`/home/user`), plus the LUKS and EFI partition UUIDs.
 - `.config/brscan4/brsanenetdevice4.cfg`: the scanner's address is the placeholder `192.0.2.10`. Put your scanner's LAN IP there (or run `brsaneconfig4 -a ...`).
 
-Guix System (from the sample in this repo):
+Guix System: this repo has no system config. Start from the installer's `config.scm` (or your own), add the nonguix channel from `.config/guix/channels.scm`, then:
 
 ```sh
 guix pull        # uses .config/guix/channels.scm (nonguix)
-sudo guix system reconfigure -L ~/guix-config/my-packages ~/guix-config/config.scm
+sudo guix system reconfigure /path/to/your/config.scm
 ```
 
-Before reconfiguring a new machine, edit `guix-config/config.scm` for its hostname (`myhost`), user name (`user`, plus `home-directory`), file systems and bootloader UUIDs. Set your login password with `passwd` after the first boot. On the existing desktops, the live system configs are kept outside this repo; use those trees rather than this sample.
+Set your login password with `passwd` after the first boot.
 
 Not included, supply them yourself:
 
