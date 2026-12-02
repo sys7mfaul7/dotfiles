@@ -122,7 +122,7 @@ guix-config/       sample system config.scm, my-packages/ (local Guix channel: f
 
 Waybar configs live under the session that uses them (`.config/bspwm-wl/waybar`, `.config/niri/waybar`), not in `.config/waybar`. Polybar is under `.config/bspwm/polybar`. rofi themes are under both `.config/bspwm-wl/rofi` and `.config/bspwm/rofi`. bemenu is launched through wrappers in `.local/bin` (plus a Guix patch in `.config/guix/bemenu-gap20`).
 
-Host-only, not in this repo: `~/.config/ghostty`, `~/.config/herdr`, the C-3PO rice, `rice-host`, `~/.config/rices/hosts.conf`, and `.local/bin/waybar-gpu`. Live Guix System configs also live in host-specific trees outside this repo; `guix-config/` here is a sample that still uses the placeholders `myhost` and `user`.
+Host-only, not in this repo: `~/.config/ghostty`, `~/.config/herdr`, `rice-host`, `~/.config/rices/hosts.conf`, and `.local/bin/waybar-gpu`. Live Guix System configs also live in host-specific trees outside this repo; `guix-config/` here is a sample that still uses the placeholders `myhost` and `user`.
 
 ## Install
 
