@@ -1,5 +1,5 @@
 #!/bin/sh
-# yubikey-enroll: register a YubiKey for pam_u2f on r2d2
+# yubikey-enroll: register a YubiKey for pam_u2f on this host (r2-d2 or C-3PO)
 # (login, LightDM, sudo, swaylock, i3lock).  Password always keeps working.
 #   1st run : creates ~/.config/Yubico/u2f_keys for this user
 #   later   : appends ANOTHER key (e.g. a backup key) to the same line
@@ -8,9 +8,14 @@ set -eu
 U=$(id -un)
 D="$HOME/.config/Yubico"          # pam_u2f default: ~/.config/Yubico/u2f_keys
 F="$D/u2f_keys"
+# Per-host Guix system config tree (private, not in this repo)
+case "$(hostname | tr 'A-Z' 'a-z')" in
+    c-3po|c3po*) G="$HOME/guix-c3po" ;;
+    *)           G="$HOME/guix-r2d2" ;;
+esac
 
 command -v pamu2fcfg >/dev/null 2>&1 || {
-    echo "pamu2fcfg not found. Run the system reconfigure first (see ~/guix-r2d2/AUTH-SETUP.md)." >&2
+    echo "pamu2fcfg not found. Run the system reconfigure first (see $G/AUTH-SETUP.md)." >&2
     exit 1; }
 
 umask 077
@@ -37,7 +42,7 @@ chmod 600 "$F"
 n=$(head -n1 "$F" | tr ':' '\n' | tail -n +2 | wc -l)
 echo "Done: $F now holds $n key(s) for $U."
 # pam_u2f reads the root-owned copy /etc/u2f_mappings (built from this file)
-cp "$F" "$HOME/guix-r2d2/u2f_mappings" && chmod 644 "$HOME/guix-r2d2/u2f_mappings"
-echo "Copied to ~/guix-r2d2/u2f_mappings. Apply it with:"
-echo "  sudo guix system reconfigure -L ~/guix-r2d2/r2d2-packages ~/guix-r2d2/config.scm"
+cp "$F" "$G/u2f_mappings" && chmod 644 "$G/u2f_mappings"
+echo "Copied to $G/u2f_mappings. Apply it with:"
+echo "  sudo guix system reconfigure -L $G/r2d2-packages $G/config.scm"
 echo "Then test in a terminal (keep another root shell open):  sudo -k; sudo true"

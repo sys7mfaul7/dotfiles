@@ -5,8 +5,12 @@
 # Fingerprint is only a shortcut; the password always keeps working.
 set -eu
 FINGER=${1:-right-index-finger}
+case "$(hostname | tr 'A-Z' 'a-z')" in
+    c-3po|c3po*) G="$HOME/guix-c3po" ;;
+    *)           G="$HOME/guix-r2d2" ;;
+esac
 command -v fprintd-enroll >/dev/null 2>&1 || {
-    echo "fprintd-enroll not found. Run the system reconfigure first (see ~/guix-r2d2/AUTH-SETUP.md)." >&2
+    echo "fprintd-enroll not found. Run the system reconfigure first (see $G/AUTH-SETUP.md)." >&2
     exit 1; }
 
 echo "Currently enrolled:"
