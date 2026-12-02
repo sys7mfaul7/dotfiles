@@ -28,6 +28,37 @@ save_fail_out() {
   fi
   mv -f "$FAIL.tmp" "$FAIL"
 }
+# Workaround for Guix #12892: libgit2 cannot complete thin packs against
+# blob:none checkouts in ~/.cache/guix/checkouts-v2, so time-machine fails
+# with "Git error: missing delta bases". The Git CLI can retrieve those
+# bases. Prefetch each cached channel checkout first (no profile changes).
+# Upstream fix is #12900 (remote-fetch* uses git fetch for filtered clones).
+prefetch_git_checkouts() {
+  if ! command -v git >/dev/null 2>&1; then
+    log "prefetch skipped: git not in PATH"
+    return 0
+  fi
+  found=0
+  for root in "$HOME/.cache/guix/checkouts-v2" "$HOME/.cache/guix/checkouts"; do
+    [ -d "$root" ] || continue
+    for d in "$root"/*; do
+      [ -d "$d" ] || continue
+      git -C "$d" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
+      found=1
+      url=$(git -C "$d" remote get-url origin 2>/dev/null || echo "$d")
+      err="$C/guix-updates.prefetch.err"
+      if git -C "$d" fetch --prune origin >"$err" 2>&1; then
+        log "prefetched $url"
+      else
+        log "prefetch failed for $url (continuing):"
+        tail -n 15 "$err" | sed 's/^/    /' >>"$LOG"
+      fi
+      rm -f "$err"
+    done
+  done
+  [ "$found" -eq 1 ] || log "prefetch: no channel checkouts found"
+}
+
 exec 9>"$C/guix-updates.lock"
 if ! flock -n 9; then log "another check is already running; skipping"; exit 0; fi
 # keep the log small
@@ -37,6 +68,7 @@ if [ -f "$CH" ]; then set -- -C "$CH"; else set --; fi
 export LC_ALL=en_US.utf8
 log "check started (channels: $([ -f "$CH" ] && echo "$CH" || echo default))"
 signal_bars
+prefetch_git_checkouts
 OUT=$(mktemp "$C/guix-updates.out.XXXXXX")
 nice -n 19 ionice -c3 "$GUIX" time-machine "$@" -- package -p "$PROFILE" --dry-run -u >"$OUT" 2>&1  # -u must come last (it takes an optional regexp)
 rc=$?
