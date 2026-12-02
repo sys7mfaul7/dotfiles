@@ -6,10 +6,27 @@
 #         ~/.cache/Updates.rebuilds (same-version rebuild count), log in ~/.cache/guix-updates.log
 C="$HOME/.cache"; mkdir -p "$C"
 LOG="$C/guix-updates.log"; CNT="$C/Updates.txt"; LST="$C/Updates.list"; RB="$C/Updates.rebuilds"
+FAIL="$C/guix-updates.last-fail.out"
 PROFILE="$HOME/.guix-profile"; CH="$HOME/.config/guix/channels.scm"
 log() { echo "$(date '+%F %T %Z') $*" >>"$LOG"; }
 signal_bars() {  # tell the user's waybars to re-read the module (signal 8)
   for p in $(pgrep -x waybar; pgrep -x .waybar-real); do kill -RTMIN+8 "$p" 2>/dev/null; done
+}
+save_fail_out() {
+  # Keep only the latest failing dry-run. Cap huge runaway outputs (a leftover
+  # 12G capture already exists from 2026-11-13) so a warning loop cannot fill the disk.
+  _sz=$(wc -c <"$OUT" | tr -d ' ')
+  if [ "$_sz" -gt 5242880 ]; then
+    {
+      echo "NOTE: dry-run output was $_sz bytes; saving first 256KiB and last 512KiB."
+      head -c 262144 "$OUT"
+      printf '\n\n----- snipped -----\n\n'
+      tail -c 524288 "$OUT"
+    } >"$FAIL.tmp"
+  else
+    cp -f "$OUT" "$FAIL.tmp"
+  fi
+  mv -f "$FAIL.tmp" "$FAIL"
 }
 exec 9>"$C/guix-updates.lock"
 if ! flock -n 9; then log "another check is already running; skipping"; exit 0; fi
@@ -26,22 +43,197 @@ rc=$?
 if [ $rc -ne 0 ]; then
   log "FAILED (exit $rc); keeping previous count. Last output:"
   tail -n 25 "$OUT" | sed 's/^/    /' >>"$LOG"
+  save_fail_out
   rm -f "$OUT"; signal_bars; exit 1
 fi
-# Upgrade lines look like "   name<TAB>old → new<TAB>/gnu/store/..." (version bump)
-# or "   name<TAB>ver (dependencies or package changed)<TAB>..." (rebuild only).
-awk -F'\t' '
-  /would be upgraded:|will be upgraded:/ {f=1; next}
-  f && /^[^ \t]/ {f=0}
-  f && NF>=2 {
-    n=$1; sub(/^[ \t]+/,"",n)
-    if ($2 ~ /→|->/) print n "  " $2
-  }' "$OUT" | sort -u >"$LST.tmp"
-awk -F'\t' '
-  /would be upgraded:|will be upgraded:/ {f=1; next}
-  f && /^[^ \t]/ {f=0}
-  f && NF>=2 && $2 !~ /→|->/ {c++}
-  END {print c+0}' "$OUT" >"$RB.tmp"
+# Parse Guix dry-run package rows. Count recognized rows and log unrecognized
+# ones instead of failing the whole check on a single unknown line. Only fail
+# if an upgrade/install section is present but no rows could be parsed.
+UNREC="$C/guix-updates.unrec.tmp"
+rm -f "$UNREC"
+if ! awk -v rb="$RB.tmp" -v unrec="$UNREC" '
+  function is_arrow(s) { return (s == "→" || s == "->" || s == "⇒" || s == "➜") }
+  function is_store(s) { return (s ~ /^\/gnu\/store\//) }
+  function is_name(s) {
+    return (s ~ /^[[:alnum:]][[:alnum:]_.+@-]*(:[[:alnum:]_+-]+)?$/)
+  }
+  function is_output_field(s) {
+    return (s ~ /^(out|bin|lib|lib32|libexec|static|debug|doc|info|include|dev|src|gtk|share|installed-tests|pypy|tk|kernel|firmware|driver|module|abi|go|gui|utils|tools|data|man|lisp|python|rust|devel|headers)$/)
+  }
+  function is_version(s) {
+    return (s ~ /^[0-9]/ || s ~ /^[A-Za-z]?[0-9][A-Za-z0-9._+-]*$/)
+  }
+  function looks_like_header(s) {
+    return (s ~ /^(The[ \t]+following|guix[ \t]|hint:|warning:|substitute:|building |downloading |accepted |computing |[0-9.]+[ \t]*(MiB|KiB|MB|KB|GiB|bytes)[ \t]+(would|will)[ \t]+be[ \t]+downloaded)/)
+  }
+  function looks_like_row() {
+    if (looks_like_header($0)) return 0
+    if (is_name($1) && ($0 ~ /→|->|⇒|➜/ || $0 ~ /\(dependencies or package changed\)/))
+      return 1
+    if (section == "install" && is_name($1) && NF >= 2 && (is_version($2) || is_output_field($2) || is_version($3)))
+      return 1
+    return 0
+  }
+  function flush_pending() {
+    pending_name = ""; pending_old = ""; pending_kind = ""; pending = ""
+  }
+  function record_unrec(line) {
+    if (line ~ /^[ \t]*$/) return
+    print line >> unrec
+    unrec_count++
+  }
+  function emit_upgrade(name, extra, old, new) {
+    key = name
+    if (extra != "" && extra != "out") key = name ":" extra
+    versions[key "  " old " → " new] = 1
+    parsed++
+    flush_pending()
+  }
+  function emit_rebuild(name, extra) {
+    key = name
+    if (extra != "" && extra != "out") key = name ":" extra
+    rebuilds[key] = 1
+    parsed++
+    flush_pending()
+  }
+  function emit_install(name, extra, ver) {
+    key = name
+    if (extra != "" && extra != "out") key = name ":" extra
+    versions[key "  (would be installed)  " ver] = 1
+    parsed++
+    flush_pending()
+  }
+  function parse_rebuild(    n, extra, i) {
+    n = $1; extra = ""
+    i = 2
+    if (i <= NF && is_output_field($i) && $i !~ /^\(/) { extra = $i; i++ }
+    # optional same-version field before the parenthetical
+    if (i <= NF && is_version($i)) i++
+    if ($0 ~ /\(dependencies or package changed\)/) {
+      emit_rebuild(n, extra)
+      return 1
+    }
+    return 0
+  }
+  function parse_arrow(    i, arr, n, extra, old, new, j) {
+    arr = 0
+    for (i = 1; i <= NF; i++) if (is_arrow($i)) { arr = i; break }
+    if (!arr) return 0
+    n = $1; extra = ""; old = ""; new = ""
+    if (arr == 3 && is_name($1) && !is_arrow($2)) {
+      old = $2
+    } else if (arr == 4 && is_name($1) && is_output_field($2)) {
+      extra = $2; old = $3
+    } else if (arr == 2 && is_name($1)) {
+      # "name → new" (no old version) or a wrap of "name →"
+      old = "?"
+    } else {
+      return 0
+    }
+    if (arr < NF) {
+      new = $(arr + 1)
+      for (j = arr + 2; j <= NF; j++) {
+        if (!is_store($j) && $j != "") return 0
+      }
+      emit_upgrade(n, extra, old, new)
+    } else {
+      pending_name = n; pending_old = old; pending_kind = extra; pending = "arrow"
+    }
+    return 1
+  }
+  function parse_install(    n, extra, ver, i) {
+    n = $1; extra = ""; i = 2
+    if (i <= NF && is_output_field($i) && !is_version($i)) { extra = $i; i++ }
+    if (i <= NF && (is_version($i) || $i != "")) {
+      ver = $i
+      for (i = i + 1; i <= NF; i++) if (!is_store($i)) return 0
+      emit_install(n, extra, ver)
+      return 1
+    }
+    return 0
+  }
+  function parse_row() {
+    if (pending == "arrow") {
+      if (is_arrow($1) && NF >= 2) { emit_upgrade(pending_name, pending_kind, pending_old, $2); return }
+      if (is_version($1)) { emit_upgrade(pending_name, pending_kind, pending_old, $1); return }
+      if (is_store($1)) return
+      record_unrec("incomplete wrapped row: " pending_name "  " pending_old " →")
+      flush_pending()
+      # fall through and parse this line as a new row
+    }
+    if ($0 ~ /\(dependencies or package changed\)/) {
+      if (parse_rebuild()) return
+      record_unrec($0)
+      return
+    }
+    if ($0 ~ /→|->|⇒|➜/) {
+      if (parse_arrow()) return
+      record_unrec($0)
+      return
+    }
+    if (section == "install") {
+      if (parse_install()) return
+      record_unrec($0)
+      return
+    }
+    # leftover store-path wrap after a completed row
+    if (is_store($1)) return
+    record_unrec($0)
+  }
+
+  BEGIN { parsed = 0; unrec_count = 0; saw_section = 0 }
+  { gsub(/\r/, "") }
+  /would be upgraded:|will be upgraded:|would be downgraded:|will be downgraded:/ {
+    section = "upgrade"; saw_section = 1; flush_pending(); pending = ""; next
+  }
+  /would be installed:|will be installed:/ {
+    section = "install"; saw_section = 1; flush_pending(); pending = ""; next
+  }
+  /would be removed:|will be removed:/ { section = ""; flush_pending(); pending = ""; next }
+  section && /^[^ \t]/ {
+    if (looks_like_header($0) || !looks_like_row()) { section = ""; flush_pending(); next }
+    parse_row(); next
+  }
+  section && NF { parse_row() }
+  END {
+    if (unrec_count) close(unrec)
+    if (saw_section && parsed == 0) exit 2
+    for (key in versions) print key
+    count = 0; for (key in rebuilds) count++
+    print count + 0 > rb
+    if (close(rb) != 0) exit 3
+  }
+' "$OUT" >"$LST.tmp"; then
+  awk_rc=$?
+  log "FAILED (upgrade output parser); keeping previous count"
+  if [ "$awk_rc" -eq 2 ]; then
+    log "parser: upgrade/install section present but no recognized rows"
+  else
+    log "parser: awk exited $awk_rc"
+  fi
+  if [ -s "$UNREC" ]; then
+    log "unrecognized rows:"
+    sed 's/^/    /' "$UNREC" >>"$LOG"
+  fi
+  # show a slice of the package listing so the format is visible in the log
+  log "listing excerpt:"
+  awk '
+    /would be upgraded:|will be upgraded:|would be installed:|will be installed:|would be downgraded:|will be downgraded:/ {p=1}
+    p { n++; print; if (n>=60) exit }
+  ' "$OUT" | sed 's/^/    /' >>"$LOG"
+  save_fail_out
+  rm -f "$LST.tmp" "$RB.tmp" "$OUT" "$UNREC"; signal_bars; exit 1
+fi
+if [ -s "$UNREC" ]; then
+  log "recognized rows with $(wc -l <"$UNREC" | tr -d ' ') unrecognized line(s) (counted the recognized ones):"
+  sed 's/^/    /' "$UNREC" >>"$LOG"
+fi
+rm -f "$UNREC"
+if ! sort -u "$LST.tmp" -o "$LST.tmp"; then
+  log "FAILED (sorting upgrade output); keeping previous count"
+  save_fail_out
+  rm -f "$LST.tmp" "$RB.tmp" "$OUT"; signal_bars; exit 1
+fi
 n=$(wc -l <"$LST.tmp" | tr -d " ")
 printf '%s\n' "$n" >"$CNT.tmp"
 mv -f "$LST.tmp" "$LST"; mv -f "$RB.tmp" "$RB"; mv -f "$CNT.tmp" "$CNT"

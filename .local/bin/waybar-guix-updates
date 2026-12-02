@@ -1,19 +1,59 @@
 #!/bin/sh
 # waybar-guix-updates: JSON for the waybar custom/updates module.
 C="$HOME/.cache"
-n=$(cat "$C/Updates.txt" 2>/dev/null); case $n in ''|*[!0-9]*) n=0;; esac
+n=$(cat "$C/Updates.txt" 2>/dev/null); known=1; case $n in ''|*[!0-9]*) known=0; n=0;; esac
 rb=$(cat "$C/Updates.rebuilds" 2>/dev/null); case $rb in ''|*[!0-9]*) rb=0;; esac
 when=never; [ -f "$C/guix-updates.stamp" ] && when=$(date -d "@$(cat "$C/guix-updates.stamp")" '+%a %d %b %H:%M %Z' 2>/dev/null)
 checking=0
 if [ -f "$C/guix-updates.lock" ] && ! flock -n "$C/guix-updates.lock" true 2>/dev/null; then checking=1; fi
-cls=updates; [ "$n" -eq 0 ] && cls=zero; [ $checking = 1 ] && cls=checking
+
+# If the latest logged result is a failure, or the last successful stamp is
+# older than ~2 days, mark the count stale so a leftover number is never silent.
+failed=0
+if [ -f "$C/guix-updates.log" ]; then
+  last=$(grep -E 'check done:|FAILED' "$C/guix-updates.log" | tail -n 1)
+  case $last in *FAILED*) failed=1;; esac
+fi
+stale=0
+now=$(date +%s)
+if [ -f "$C/guix-updates.stamp" ]; then
+  ts=$(cat "$C/guix-updates.stamp")
+  case $ts in ''|*[!0-9]*) stale=1;; *)
+    [ $((now - ts)) -gt 172800 ] && stale=1
+  ;; esac
+else
+  stale=1
+fi
+
+t="?"; cls=unknown
+if [ "$known" -eq 1 ]; then
+  t="$n"; cls=updates
+  if [ "$n" -eq 0 ]; then t=""; cls=zero; fi
+fi
+if [ "$failed" -eq 1 ] || [ "$stale" -eq 1 ]; then
+  if [ "$known" -eq 1 ]; then
+    t="$n!"
+  else
+    t="!"
+  fi
+  if [ "$failed" -eq 1 ]; then cls=error; else cls=stale; fi
+fi
+# A check in progress still gets the ! suffix when the previous result was bad,
+# but the class becomes checking so the bar can show the in-flight state.
+[ "$checking" = 1 ] && [ "$cls" != zero ] && cls=checking
 tip=$(
-  echo "Guix updates: $n new version(s)"
+  if [ "$known" -eq 1 ]; then echo "Guix updates: $n new version(s)"; else echo "Guix updates: count unavailable (cache missing or invalid)"; fi
   [ "$rb" -gt 0 ] && echo "(+$rb rebuild-only)"
-  echo "Last check: $when"
+  if [ "$failed" -eq 1 ] || [ "$stale" -eq 1 ]; then
+    echo "Last successful check: $when"
+    [ "$failed" -eq 1 ] && echo "Last check failed; the number may be out of date."
+    [ "$stale" -eq 1 ] && [ "$failed" -eq 0 ] && echo "Last successful check is older than 2 days."
+  else
+    echo "Last check: $when"
+  fi
   [ $checking = 1 ] && echo "Checking now..."
-  if [ "$n" -gt 0 ]; then echo; head -n 20 "$C/Updates.list"; [ "$n" -gt 20 ] && echo "... and $((n-20)) more"; fi
+  if [ "$known" -eq 1 ] && [ "$n" -gt 0 ]; then echo; head -n 20 "$C/Updates.list"; [ "$n" -gt 20 ] && echo "... and $((n-20)) more"; fi
   echo; echo "Click: guix pull && guix upgrade"
 )
-jq -cn --arg t "$n" --arg tip "$tip" --arg c "$cls" \
+jq -cn --arg t "$t" --arg tip "$tip" --arg c "$cls" \
   '{text:$t, tooltip:($tip|gsub("&";"&amp;")|gsub("<";"&lt;")|gsub(">";"&gt;")), class:$c}'
