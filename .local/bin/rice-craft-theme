@@ -2,9 +2,9 @@
 # rice-craft-theme : match the ArtCraft Flatpak apps (WordCraft, GridCraft, DeckCraft, PdfCraft,
 # Craft Anything) to the current rice theme. These apps are egui programs with a FIXED palette:
 # the only appearance setting they have is light / dark (WordCraft "theme", GridCraft "dark",
-# DeckCraft "brightness", Craft Anything theme "studio" / "studio-light"). PdfCraft 0.8.0 has
-# no light/dark key (it follows the system setting); later profiles may use ui.json or
-# config.toml, which this hook will update if present. So this picks dark or light from the
+# DeckCraft "brightness", Craft Anything theme "studio" / "studio-light", PdfCraft 0.23.2
+# config.toml theme dark/light/system). A leftover 0.8.0 app.ron has no theme key; this hook
+# writes config.toml/ui.json when those files exist. So this picks dark or light from the
 # theme's background (C_BG in ~/.config/rices/current/palette.sh) and writes it.
 # Called by `rice set` and by the *craft wrappers (idempotent; skips an app while it runs,
 # because the apps rewrite their settings on exit). Usage: rice-craft-theme [--quiet]
@@ -31,32 +31,35 @@ set_one() {
   ls -1t "$f".bak-rice-* 2>/dev/null | sed -n '4,$p' | while read -r o; do rm -f "$o"; done
 }
 # WordCraft stable + nightly (settings may be ui.json or config.toml)
-set_one "$V/ai.storyteller.wordcraft/config/wordcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
-set_one "$V/ai.storyteller.wordcraft/data/wordcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" wordcraft
-set_one "$V/ai.storyteller.wordcraft.nightly/data/wordcraft-nightly/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
-set_one "$V/ai.storyteller.wordcraft.nightly/config/wordcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
-set_one "$V/ai.storyteller.wordcraft.nightly/data/wordcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft/config/wordcraft/ui.json" '^\(  "theme": \)"[A-Za-z-]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft/data/wordcraft/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft.nightly/data/wordcraft-nightly/ui.json" '^\(  "theme": \)"[A-Za-z-]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft.nightly/config/wordcraft/ui.json" '^\(  "theme": \)"[A-Za-z-]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft.nightly/data/wordcraft-nightly/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" wordcraft
 # GridCraft stable + nightly
 set_one "$V/ai.storyteller.gridcraft/config/gridcraft/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
-set_one "$V/ai.storyteller.gridcraft/data/gridcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" gridcraft
+set_one "$V/ai.storyteller.gridcraft/data/gridcraft/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" gridcraft
 set_one "$V/ai.storyteller.gridcraft.nightly/config/gridcraft/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
 set_one "$V/ai.storyteller.gridcraft.nightly/data/gridcraft-nightly/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
-set_one "$V/ai.storyteller.gridcraft.nightly/data/gridcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" gridcraft
+set_one "$V/ai.storyteller.gridcraft.nightly/data/gridcraft-nightly/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" gridcraft
 # DeckCraft stable + nightly
 set_one "$V/ai.storyteller.deckcraft/config/deckcraft/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
-set_one "$V/ai.storyteller.deckcraft/data/deckcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" deckcraft
+set_one "$V/ai.storyteller.deckcraft/data/deckcraft/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" deckcraft
 set_one "$V/ai.storyteller.deckcraft.nightly/config/deckcraft/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
 set_one "$V/ai.storyteller.deckcraft.nightly/data/deckcraft-nightly/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
-set_one "$V/ai.storyteller.deckcraft.nightly/data/deckcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" deckcraft
-# PdfCraft: 0.8.0 has no theme key; later / nightly profiles may use ui.json or config.toml
-set_one "$V/ai.storyteller.pdfcraft/config/pdfcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" pdfcraft
-set_one "$V/ai.storyteller.pdfcraft/data/pdfcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" pdfcraft
-set_one "$V/ai.storyteller.pdfcraft.nightly/config/pdfcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" pdfcraft
-set_one "$V/ai.storyteller.pdfcraft.nightly/data/pdfcraft-nightly/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" pdfcraft
-set_one "$V/ai.storyteller.pdfcraft.nightly/data/pdfcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.deckcraft.nightly/data/deckcraft-nightly/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" deckcraft
+# PdfCraft 0.23.2 settings live in config.toml (theme = dark|light|system, also Dark|Light).
+# A leftover 0.8.0 app.ron has no theme key; hook writes config.toml/ui.json when those files exist.
+set_one "$V/ai.storyteller.pdfcraft/config/pdfcraft/ui.json" '^\(  "theme": \)"[A-Za-z-]*"' "\\1\"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft/config/pdfcraft/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft/data/pdfcraft/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/config/pdfcraft/ui.json" '^\(  "theme": \)"[A-Za-z-]*"' "\\1\"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/config/pdfcraft/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/data/pdfcraft-nightly/ui.json" '^\(  "theme": \)"[A-Za-z-]*"' "\\1\"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/data/pdfcraft-nightly/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$WC\"" pdfcraft
 # Craft Anything (AnyCraft): theme = "studio" | "studio-light"
-set_one "$V/ai.storyteller.craft-anything/config/craft-anything/config.toml" '^theme = "[a-z-]*"' "theme = \"$CA\"" craft-anything
-set_one "$V/ai.storyteller.craft-anything.nightly/config/craft-anything/config.toml" '^theme = "[a-z-]*"' "theme = \"$CA\"" craft-anything
-set_one "$V/ai.storyteller.craft-anything.nightly/data/craft-anything-nightly/config.toml" '^theme = "[a-z-]*"' "theme = \"$CA\"" craft-anything
+set_one "$V/ai.storyteller.craft-anything/config/craft-anything/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$CA\"" craft-anything
+set_one "$V/ai.storyteller.craft-anything.nightly/config/craft-anything/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$CA\"" craft-anything
+set_one "$V/ai.storyteller.craft-anything.nightly/data/craft-anything-nightly/config.toml" '^theme = "[A-Za-z-]*"' "theme = \"$CA\"" craft-anything
 say "theme background #$BG -> $WC"
 exit 0
