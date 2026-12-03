@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""extra-updates: check (and optionally apply) updates for software Guix does not manage.
+
+Sections
+  1. Craft apps   storytold ArtCraft Flatpak bundles (WordCraft, GridCraft, DeckCraft,
+                  PdfCraft, Craft Anything), installed from GitHub release .flatpak files,
+                  so neither guix nor `flatpak update` can see new releases.
+  2. Flatpak      user Flatpaks from Flathub (Ghidra, Signal, ...), via `flatpak --user`.
+
+Usage
+  extra-updates                 list updates; if run in a terminal, ask [y/N] before installing
+  extra-updates --check         list only, never install or prompt (dry run)
+  extra-updates --apply [-y]    install everything found (-y: no prompts, still refuses running apps)
+  extra-updates --only ID       limit to one app id (repeatable; substring match)
+  extra-updates --refresh [--max-age SEC] [--quiet]
+                                refresh the cache for the Waybar widget (skips if younger than SEC)
+Config: ~/.config/extra-updates/apps.tsv  (app-id  repo  channel  note)
+        channel = stable | nightly | hold (never touch).  Pinned signing key:
+        ~/.local/share/extra-updates/artcraft-release-signing-key.asc
+"""
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, urllib.error
+
+HOME = os.path.expanduser("~")
+CONF = os.environ.get("EXTRA_UPDATES_CONF", f"{HOME}/.config/extra-updates/apps.tsv")
+KEY = os.environ.get("EXTRA_UPDATES_KEY", f"{HOME}/.local/share/extra-updates/artcraft-release-signing-key.asc")
+FPR = "2B76741B414AAD6CD33E631213A005C0B9D7C3ED"   # ArtCraft Linux Release Signing Key
+CACHE = f"{HOME}/.cache/extra-updates.json"
+COUNT = f"{HOME}/.cache/extra-updates.count"
+BACKUPS = f"{HOME}/backups"
+UA = {"User-Agent": "extra-updates", "Accept": "application/vnd.github+json"}
+FLATPAK = os.environ.get("EXTRA_UPDATES_FLATPAK") or shutil.which("flatpak") or f"{HOME}/.local/bin/flatpak"
+ARCH = "x86_64"
+
+def die(m): print(f"extra-updates: {m}", file=sys.stderr); sys.exit(1)
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, text=True, capture_output=True, **kw)
+
+def api(path):
+    url = "https://api.github.com/" + path
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):                       # unauthenticated rate limit: try gh if logged in
+            gh = shutil.which("gh") or f"{HOME}/.local/bin/gh"
+            if os.access(gh, os.X_OK):
+                p = run([gh, "api", path])
+                if p.returncode == 0: return json.loads(p.stdout)
+            raise RuntimeError("GitHub rate limit reached (try again later or `gh auth login`)")
+        raise RuntimeError(f"GitHub HTTP {e.code} for {path}")
+    except Exception as e:
+        raise RuntimeError(f"GitHub request failed: {e}")
+
+def download(url, dest):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "extra-updates"}), timeout=60) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+
+def vkey(v):
+    return [int(x) if x.isdigit() else x for x in re.split(r"[.\-+]", v)]
+
+def load_conf():
+    apps = []
+    if not os.path.exists(CONF): die(f"no config {CONF}")
+    for ln in open(CONF):
+        if ln.startswith("#") or not ln.strip(): continue
+        p = ln.rstrip("\n").split("\t")
+        if len(p) < 3: continue
+        apps.append(dict(id=p[0], repo=p[1], channel=p[2], note=p[3] if len(p) > 3 else ""))
+    return apps
+
+def installed_versions():
+    p = run([FLATPAK, "--user", "list", "--app", "--columns=application,version"])
+    out = {}
+    for ln in p.stdout.splitlines():
+        a = ln.split("\t")
+        if a and a[0]: out[a[0]] = a[1] if len(a) > 1 else ""
+    return out
+
+def latest_release(repo, channel):
+    if channel == "stable":
+        r = api(f"repos/{repo}/releases/latest")
+    else:
+        rs = api(f"repos/{repo}/releases?per_page=15")
+        r = next((x for x in rs if x.get("prerelease") and "nightly" in x["tag_name"]
+                  and any(a["name"].endswith(f"-linux-{ARCH}.flatpak") for a in x["assets"])), None)
+        if not r: raise RuntimeError("no nightly release with a flatpak found")
+    assets = {a["name"]: a["browser_download_url"] for a in r["assets"]}
+    bundle = next((n for n in assets if n.endswith(f"-linux-{ARCH}.flatpak")), None)
+    if not bundle: raise RuntimeError(f"{r['tag_name']} has no {ARCH} flatpak")
+    return dict(tag=r["tag_name"], version=r["tag_name"].lstrip("v"), bundle=bundle, assets=assets)
+
+def check_craft(apps, inst):
+    rows = []
+    for a in apps:
+        cur = inst.get(a["id"])
+        row = dict(id=a["id"], channel=a["channel"], installed=cur, latest=None, status="", note=a["note"], repo=a["repo"])
+        if cur is None: row["status"] = "not installed"
+        elif a["channel"] == "hold": row["status"] = "held"
+        else:
+            try:
+                rel = latest_release(a["repo"], a["channel"]); row["latest"] = rel["version"]; row["_rel"] = rel
+                if rel["version"] == cur: row["status"] = "up to date"
+                elif a["channel"] == "stable" and vkey(rel["version"]) < vkey(cur): row["status"] = "installed is newer"
+                else: row["status"] = "UPDATE"
+            except Exception as e:
+                row["status"] = f"error: {e}"
+        rows.append(row)
+    return rows
+
+def check_flathub():
+    p = run([FLATPAK, "--user", "remote-ls", "--updates", "--app", "--columns=application,version,branch", "flathub"])
+    if p.returncode != 0: return None, p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "remote-ls failed"
+    rows = []
+    for ln in p.stdout.splitlines():
+        c = ln.split("\t")
+        if c and c[0]: rows.append(dict(id=c[0], version=c[1] if len(c) > 1 else "", branch=c[2] if len(c) > 2 else ""))
+    return rows, None
+
+def gather():
+    apps = load_conf(); inst = installed_versions()
+    craft = check_craft(apps, inst)
+    fp, fperr = check_flathub()
+    return craft, fp, fperr
+
+def write_cache(craft, fp, fperr):
+    errs = [r for r in craft if r["status"].startswith("error")]
+    if errs and all(r["status"].startswith("error") for r in craft if r["status"] != "held"):
+        return                                           # total failure: keep the previous cache
+    items = [f"{r['id']} {r['installed']} -> {r['latest']}" for r in craft if r["status"] == "UPDATE"]
+    items += [f"flathub: {r['id']} {r['version']}" for r in (fp or [])]
+    d = dict(checked=int(time.time()), count=len(items), items=items)
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    for path, data in ((CACHE, json.dumps(d, indent=1)), (COUNT, str(len(items)))):
+        tmp = path + f".tmp{os.getpid()}"; open(tmp, "w").write(data + "\n"); os.replace(tmp, path)
+
+def show(craft, fp, fperr):
+    print("== Craft apps (storytold GitHub releases) ==")
+    w = max(len(r["id"]) for r in craft)
+    for r in craft:
+        lat = r["latest"] or "-"
+        extra = f"  ({r['note']})" if r["note"] and r["status"] in ("held",) else ""
+        print(f"  {r['id']:<{w}}  {r['channel']:<7} installed {str(r['installed']):<48} latest {lat:<48} {r['status']}{extra}")
+    print("\n== Flatpak (Flathub, user) ==")
+    if fperr: print(f"  could not check: {fperr}")
+    elif not fp: print("  all up to date")
+    else:
+        for r in fp: print(f"  {r['id']}  {r['version']}  [{r['branch']}]")
+
+def gpg_env(tmp):
+    h = os.path.join(tmp, "gnupg"); os.makedirs(h, mode=0o700)
+    env = dict(os.environ, GNUPGHOME=h)
+    p = run(["gpg", "--batch", "--import", KEY], env=env)
+    if p.returncode != 0: die("cannot import pinned key: " + p.stderr)
+    fp = run(["gpg", "--batch", "--with-colons", "--list-keys"], env=env).stdout
+    if FPR not in [l.split(":")[9] for l in fp.splitlines() if l.startswith("fpr")]:
+        die("pinned key file does not contain the expected fingerprint")
+    return env
+
+def gpg_verify(env, sig, data):
+    p = run(["gpg", "--batch", "--status-fd", "1", "--verify", sig, data], env=env)
+    ok = p.returncode == 0 and any(l.startswith("[GNUPG:] VALIDSIG") and l.split()[-1] == FPR for l in p.stdout.splitlines())
+    return ok
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+    return h.hexdigest()
+
+def running(app_id):
+    p = run([FLATPAK, "--user", "ps", "--columns=application"])
+    return app_id in p.stdout.split()
+
+def ask(msg, yes):
+    if yes: return True
+    if not sys.stdin.isatty(): return False
+    return input(msg + " [y/N] ").strip().lower() in ("y", "yes")
+
+def apply_craft(r, yes):
+    rel = r["_rel"]; app = r["id"]
+    print(f"\n-- {app}: {r['installed']} -> {r['latest']}")
+    while running(app):
+        print(f"   {app} is running; close it first.")
+        if yes or not sys.stdin.isatty(): print("   skipped (running)"); return False
+        if input("   close it, then press Enter to continue (s = skip): ").strip().lower() == "s": return False
+    tmp = tempfile.mkdtemp(prefix="extra-updates.", dir=os.environ.get("TMPDIR", "/tmp"))
+    try:
+        env = gpg_env(tmp)
+        b = rel["bundle"]; paths = {}
+        for n in (b, b + ".asc", "SHA256SUMS.txt", "SHA256SUMS.txt.asc"):
+            if n in rel["assets"]:
+                print(f"   downloading {n}"); paths[n] = os.path.join(tmp, n); download(rel["assets"][n], paths[n])
+        if b + ".asc" not in paths: print("   no bundle signature published; refusing"); return False
+        if not gpg_verify(env, paths[b + ".asc"], paths[b]): print("   GPG signature check FAILED; refusing"); return False
+        if "SHA256SUMS.txt" not in paths: print("   no SHA256SUMS.txt; refusing"); return False
+        want = next((l.split()[0] for l in open(paths["SHA256SUMS.txt"]) if l.split()[-1:] == [b]), None)
+        if want != sha256(paths[b]): print("   SHA256 mismatch (or not listed); refusing"); return False
+        if "SHA256SUMS.txt.asc" in paths and not gpg_verify(env, paths["SHA256SUMS.txt.asc"], paths["SHA256SUMS.txt"]):
+            print("   SHA256SUMS.txt signature FAILED; refusing"); return False
+        print("   verified: SHA256 ok, GPG signature valid for", FPR)
+        cfg = f"{HOME}/.var/app/{app}"
+        if os.path.isdir(cfg):
+            os.makedirs(BACKUPS, exist_ok=True)
+            tgz = f"{BACKUPS}/{app}-config-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.tar.gz"
+            if run(["tar", "-czf", tgz, "-C", os.path.dirname(cfg), os.path.basename(cfg)]).returncode != 0:
+                print("   config backup failed; refusing"); return False
+            print("   config backed up to", tgz)
+        p = subprocess.run([FLATPAK, "--user", "install", "-y", paths[b]])
+        if p.returncode != 0: print("   flatpak install failed"); return False
+        print("   installed", r["latest"]); return True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+def main():
+    ap = argparse.ArgumentParser(description="check/apply updates Guix does not cover")
+    ap.add_argument("--check", "--dry-run", action="store_true", dest="check")
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("-y", "--yes", action="store_true")
+    ap.add_argument("--only", action="append", default=[])
+    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--max-age", type=int, default=0)
+    ap.add_argument("--quiet", action="store_true")
+    a = ap.parse_args()
+    if a.refresh and a.max_age:
+        try:
+            if time.time() - json.load(open(CACHE))["checked"] < a.max_age: return
+        except Exception: pass
+    craft, fp, fperr = gather()
+    if a.only:
+        craft = [r for r in craft if any(o in r["id"] for o in a.only)]
+        if fp: fp = [r for r in fp if any(o in r["id"] for o in a.only)]
+    if not a.only: write_cache(craft, fp, fperr)
+    if a.refresh:
+        if not a.quiet: show(craft, fp, fperr)
+        return
+    show(craft, fp, fperr)
+    todo = [r for r in craft if r["status"] == "UPDATE"]
+    if a.check or not (todo or fp): return
+    n = len(todo) + len(fp or [])
+    print()
+    if not (a.apply or ask(f"Install {n} update(s) now?", False)):
+        if not a.apply and not sys.stdin.isatty(): print("(not a terminal: use --apply to install)")
+        return
+    for r in todo:
+        apply_craft(r, a.yes)
+    if fp and (a.yes or ask("Run `flatpak --user update` for Flathub apps?", False)):
+        subprocess.run([FLATPAK, "--user", "update", "-y"] if a.yes else [FLATPAK, "--user", "update"])
+    run([os.path.expanduser("~/.local/bin/rice-craft-theme"), "--quiet"])
+    if not a.only: write_cache(*gather())
+
+if __name__ == "__main__":
+    try: main()
+    except KeyboardInterrupt: print(); sys.exit(130)

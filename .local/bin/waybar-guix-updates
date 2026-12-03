@@ -41,6 +41,11 @@ fi
 # A check in progress still gets the ! suffix when the previous result was bad,
 # but the class becomes checking so the bar can show the in-flight state.
 [ "$checking" = 1 ] && [ "$cls" != zero ] && cls=checking
+# Extra updates (Craft apps, Flatpak) from ~/.cache/extra-updates.json, refreshed by extra-updates.
+xn=$(cat "$C/extra-updates.count" 2>/dev/null); case $xn in ''|*[!0-9]*) xn=0;; esac
+if [ "$xn" -gt 0 ] && { [ "$cls" = zero ] || [ "$cls" = updates ] || [ "$cls" = checking ]; } && [ "$known" -eq 1 ]; then
+  t=$((n + xn)); [ "$cls" = zero ] && cls=updates
+fi
 tip=$(
   if [ "$known" -eq 1 ]; then echo "Guix updates: $n new version(s)"; else echo "Guix updates: count unavailable (cache missing or invalid)"; fi
   [ "$rb" -gt 0 ] && echo "(+$rb rebuild-only)"
@@ -53,7 +58,8 @@ tip=$(
   fi
   [ $checking = 1 ] && echo "Checking now..."
   if [ "$known" -eq 1 ] && [ "$n" -gt 0 ]; then echo; head -n 20 "$C/Updates.list"; [ "$n" -gt 20 ] && echo "... and $((n-20)) more"; fi
-  echo; echo "Click: guix pull && guix upgrade"
+  if [ "$xn" -gt 0 ]; then echo; echo "Other updates: $xn (Craft apps / Flatpak)"; jq -r '.items[]' "$C/extra-updates.json" 2>/dev/null | head -n 10; fi
+  echo; echo "Click: guix pull && guix upgrade, then extra-updates"
 )
 jq -cn --arg t "$t" --arg tip "$tip" --arg c "$cls" \
   '{text:$t, tooltip:($tip|gsub("&";"&amp;")|gsub("<";"&lt;")|gsub(">";"&gt;")), class:$c}'

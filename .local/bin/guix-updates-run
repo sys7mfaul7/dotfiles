@@ -6,6 +6,9 @@ if "$G" pull; then
   echo; echo "== guix upgrade =="
   "$G" upgrade   # path re-resolves to the freshly pulled guix
 fi
+echo; echo "== other software (Craft apps, Flatpak) =="
+"$HOME/.local/bin/extra-updates" || echo "extra-updates failed (see above)"
+
 echo; echo "== re-checking for updates =="
 "$HOME/.local/bin/guix-updates-check"
 echo

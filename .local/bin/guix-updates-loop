@@ -10,5 +10,6 @@ while :; do
   if [ "$wait" -gt 0 ]; then sleep "$wait"; continue; fi
   sleep 60   # let the session settle first
   "$HOME/.local/bin/guix-updates-check" 8>&-
+  "$HOME/.local/bin/extra-updates" --refresh --quiet --max-age 10800 8>&- </dev/null >/dev/null 2>&1
   sleep 600  # if the check failed, retry in 10 min at the earliest
 done

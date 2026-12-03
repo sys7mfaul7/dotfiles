@@ -98,6 +98,22 @@ The full key list is in [bspwm-wl keybindings](#bspwm-wl-keybindings).
 
 ![sticky pip](docs/media/sticky-pip.gif): a sticky floating window (yellow border) stays on screen while switching desktops 1 → 2 → 3 → 1.
 
+## Updates outside Guix
+
+Clicking the bar's updates icon runs `guix-updates-run`: `guix pull`, `guix upgrade`, then `extra-updates`, then a re-check. `extra-updates` covers software Guix cannot see:
+
+- **Craft apps** (WordCraft nightly, GridCraft, DeckCraft, PdfCraft, Craft Anything) are Flatpak bundles installed from GitHub releases, so neither guix nor `flatpak update` notices new ones. Per app it reads the channel from `~/.config/extra-updates/apps.tsv` (`stable`, `nightly`, or `hold` to leave an app alone), asks the GitHub releases API (unauthenticated, falls back to `gh` on a rate limit) and compares with `flatpak --user list`.
+- **Flathub** user Flatpaks (Ghidra, Signal, ...) via `flatpak --user remote-ls --updates` and `flatpak --user update`.
+
+```
+extra-updates                  list, then ask [y/N] to install (when run in a terminal)
+extra-updates --check          dry run: list only
+extra-updates --apply [-y]     install everything found (-y = no prompts)
+extra-updates --only gridcraft limit to matching app ids
+```
+
+Installing a Craft app downloads the bundle, checks SHA256 against `SHA256SUMS.txt` and the GPG signature in a throwaway `GNUPGHOME` that holds only the pinned ArtCraft release key (fingerprint `2B76 741B 414A AD6C D33E 6312 13A0 05C0 B9D7 C3ED`, stored in `.local/share/extra-updates/`), backs up `~/.var/app/<id>` to `~/backups`, refuses to touch a running app, installs, then runs `rice-craft-theme`. `guix-updates-loop` refreshes a cache every few hours (`~/.cache/extra-updates.json`); `waybar-guix-updates` adds the pending count to the bar number and lists the items in the tooltip.
+
 ## Layout
 
 The repo mirrors `$HOME`, so every path here is the path it installs to.

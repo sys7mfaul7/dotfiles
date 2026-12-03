@@ -1,0 +1,8 @@
+# extra-updates: app-id <TAB> GitHub repo <TAB> channel <TAB> note
+# channel: stable (latest non-prerelease) | nightly (newest *-nightly.* prerelease) | hold (never touched)
+ai.storyteller.wordcraft.nightly	storytold/wordcraft	nightly
+ai.storyteller.wordcraft	storytold/wordcraft	hold	kept at 0.7.0 as a rollback; change to stable to follow releases
+ai.storyteller.gridcraft	storytold/gridcraft	stable
+ai.storyteller.deckcraft	storytold/deckcraft	stable
+ai.storyteller.pdfcraft	storytold/pdfcraft	stable
+ai.storyteller.craft-anything	storytold/craft-anything	stable
