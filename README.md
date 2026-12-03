@@ -216,6 +216,8 @@ guix pull        # uses .config/guix/channels.scm (nonguix)
 sudo guix system reconfigure /path/to/your/config.scm
 ```
 
+On these desktops, `.local/bin/guix-reconfig` runs the right `sudo guix system reconfigure -L <packages> <config>` for the machine (`-n` / `--dry-run` only prints the command). The Guix System config trees themselves stay in the private per-host repos.
+
 Set your login password with `passwd` after the first boot.
 
 Not included, supply them yourself:

@@ -44,5 +44,5 @@ echo "Done: $F now holds $n key(s) for $U."
 # pam_u2f reads the root-owned copy /etc/u2f_mappings (built from this file)
 cp "$F" "$G/u2f_mappings" && chmod 644 "$G/u2f_mappings"
 echo "Copied to $G/u2f_mappings. Apply it with:"
-echo "  sudo guix system reconfigure -L $G/r2d2-packages $G/config.scm"
+echo "  guix-reconfig"
 echo "Then test in a terminal (keep another root shell open):  sudo -k; sudo true"

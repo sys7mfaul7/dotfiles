@@ -1,0 +1,89 @@
+#!/bin/sh
+# guix-reconfig: run this host's Guix System reconfigure (always with -L).
+# Usage: guix-reconfig [-n|--dry-run] [extra args for guix system reconfigure]
+#
+# Picks ~/guix-c3po/c3po-packages + config.scm on C-3PO, and
+# ~/guix-r2d2/r2d2-packages + config.scm on r2-d2. If the hostname is
+# unrecognized, falls back only when exactly one of those trees exists.
+set -eu
+
+dryrun=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    -n|--dry-run) dryrun=1; shift ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+
+host=$(uname -n 2>/dev/null || true)
+if [ -z "$host" ]; then
+  host=$(hostname 2>/dev/null || true)
+fi
+host=$(printf '%s\n' "$host" | tr 'A-Z' 'a-z')
+
+pick_c3po() {
+  root=$HOME/guix-c3po
+  config=$root/config.scm
+  if [ -d "$root/c3po-packages" ]; then
+    pkgs=$root/c3po-packages
+  else
+    pkgs=$root/r2d2-packages
+  fi
+}
+
+pick_r2d2() {
+  root=$HOME/guix-r2d2
+  config=$root/config.scm
+  pkgs=$root/r2d2-packages
+}
+
+config=
+pkgs=
+case $host in
+  c-3po|c-3po.*|c3po|c3po.*)
+    pick_c3po
+    ;;
+  r2-d2|r2-d2.*|r2d2|r2d2.*)
+    pick_r2d2
+    ;;
+  *)
+    if [ -d "$HOME/guix-c3po" ] && [ ! -d "$HOME/guix-r2d2" ]; then
+      pick_c3po
+    elif [ -d "$HOME/guix-r2d2" ] && [ ! -d "$HOME/guix-c3po" ]; then
+      pick_r2d2
+    else
+      echo "guix-reconfig: unknown host '$host' (expected c-3po or r2-d2)" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+if [ ! -f "$config" ]; then
+  echo "guix-reconfig: config not found: $config" >&2
+  exit 1
+fi
+if [ ! -d "$pkgs" ]; then
+  echo "guix-reconfig: packages load path not found: $pkgs" >&2
+  exit 1
+fi
+
+# Pretty-print with ~ for copy-paste.
+pretty() {
+  case $1 in
+    "$HOME"/*) printf '~/%s' "${1#$HOME/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+printf 'sudo guix system reconfigure -L %s %s' "$(pretty "$pkgs")" "$(pretty "$config")"
+for a in "$@"; do
+  printf ' %s' "$a"
+done
+printf '\n'
+
+if [ "$dryrun" -eq 1 ]; then
+  exit 0
+fi
+
+exec sudo guix system reconfigure -L "$pkgs" "$config" "$@"
