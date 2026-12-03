@@ -1,0 +1,163 @@
+#!/bin/sh
+# bt-audio-fix: reload PulseAudio's BlueZ discovery after login, then
+# reconnect already-connected Audio Sink devices that have no bluez_card.
+# Safe to run anytime: if every connected audio device already has a card,
+# this is a no-op (does not unload the module). Does not restart PulseAudio.
+# Log: ~/.cache/bt-audio-fix.log
+
+# Guix and thin login environments often miss these on PATH.
+PATH="${HOME}/.guix-profile/bin:/run/current-system/profile/bin:${HOME}/.local/bin:${PATH}"
+export PATH
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/bt-audio-fix.log"
+mkdir -p "$(dirname "$LOG")" || exit 1
+
+log() {
+	printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG"
+}
+
+btcmd() {
+	if command -v timeout >/dev/null 2>&1; then
+		timeout 8 bluetoothctl "$@" 2>/dev/null
+	else
+		bluetoothctl "$@" 2>/dev/null
+	fi
+}
+
+card_name_pat() {
+	# PulseAudio names cards bluez_card.AA_BB_CC_DD_EE_FF
+	printf '%s\n' "$1" | tr ':-' '__'
+}
+
+has_bluez_card() {
+	pat=$(card_name_pat "$1")
+	pactl list short cards 2>/dev/null | grep -qi "bluez_card\\.${pat}"
+}
+
+is_audio_sink() {
+	btcmd info "$1" | grep -qi '0000110b'
+}
+
+connected_macs() {
+	raw=$(btcmd devices Connected)
+	if printf '%s\n' "$raw" | grep -q '^Device '; then
+		printf '%s\n' "$raw" | awk '/^Device / { print $2 }'
+		return
+	fi
+	btcmd devices | awk '/^Device / { print $2 }' | while IFS= read -r mac; do
+		[ -n "$mac" ] || continue
+		btcmd info "$mac" | grep -q 'Connected: yes' || continue
+		printf '%s\n' "$mac"
+	done
+}
+
+reload_discover() {
+	log "reloading module-bluez5-discover"
+	pactl unload-module module-bluez5-discover >/dev/null 2>&1 || true
+	if pactl load-module module-bluez5-discover >/dev/null 2>&1; then
+		return 0
+	fi
+	log "failed to load module-bluez5-discover"
+	return 1
+}
+
+if ! command -v pactl >/dev/null 2>&1; then
+	log "pactl not found on PATH; aborting"
+	exit 1
+fi
+if ! command -v bluetoothctl >/dev/null 2>&1; then
+	log "bluetoothctl not found on PATH; aborting"
+	exit 1
+fi
+
+LOCK="${XDG_RUNTIME_DIR}/bt-audio-fix.lock"
+exec 9>"$LOCK" || { log "cannot open lock file"; exit 1; }
+if command -v flock >/dev/null 2>&1; then
+	flock -n 9 || { log "already running; exiting"; exit 0; }
+fi
+
+log "start"
+
+i=0
+ready=0
+while [ "$i" -lt 30 ]; do
+	if pactl info >/dev/null 2>&1 && btcmd show | grep -q 'Powered: yes'; then
+		ready=1
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+
+if [ "$ready" -ne 1 ]; then
+	log "timed out after ${i}s waiting for PulseAudio and a powered Bluetooth controller"
+	exit 1
+fi
+
+workdir=$(mktemp -d "${TMPDIR:-/tmp}/bt-audio-fix.XXXXXX") || {
+	log "mktemp failed"
+	exit 1
+}
+trap 'rm -rf "$workdir"' EXIT
+
+connected_macs >"$workdir/connected"
+: >"$workdir/missing"
+have_audio=0
+need_fix=0
+while IFS= read -r mac; do
+	[ -n "$mac" ] || continue
+	is_audio_sink "$mac" || continue
+	have_audio=$((have_audio + 1))
+	if has_bluez_card "$mac"; then
+		continue
+	fi
+	need_fix=$((need_fix + 1))
+	printf '%s\n' "$mac" >>"$workdir/missing"
+done <"$workdir/connected"
+
+RELOADED="${XDG_RUNTIME_DIR}/bt-audio-fix.reloaded"
+
+if [ "$need_fix" -eq 0 ] && [ "$have_audio" -gt 0 ]; then
+	log "PulseAudio and Bluetooth are up; $have_audio connected audio device(s) already have a card; nothing to do"
+	exit 0
+fi
+
+if [ "$need_fix" -eq 0 ]; then
+	if [ -f "$RELOADED" ]; then
+		log "no connected audio devices; discovery already reloaded this session; nothing to do"
+		exit 0
+	fi
+	log "no connected audio devices; reloading module-bluez5-discover once this session"
+	reload_discover || exit 1
+	touch "$RELOADED"
+	log "done"
+	exit 0
+fi
+
+log "$need_fix connected audio device(s) have no card"
+reload_discover || exit 1
+sleep 2
+touch "$RELOADED"
+
+while IFS= read -r mac; do
+	[ -n "$mac" ] || continue
+	if has_bluez_card "$mac"; then
+		log "card appeared after module reload"
+		continue
+	fi
+	log "disconnecting and reconnecting audio device (no card after module reload)"
+	btcmd disconnect "$mac" >/dev/null
+	sleep 2
+	btcmd connect "$mac" >/dev/null
+	sleep 2
+	if has_bluez_card "$mac"; then
+		log "card appeared after reconnect"
+	else
+		log "still no card after reconnect"
+	fi
+done <"$workdir/missing"
+
+log "done"
+exit 0
