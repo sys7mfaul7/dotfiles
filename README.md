@@ -251,6 +251,7 @@ The tables below match the bindings in use on r2-d2 and C-3PO. Some of them (Gho
 | `super + v` | `$WB/wl-clip` |
 | `super + alt + c` | `$WB/wl-clip` |
 | `super + alt + shift + c` | `$WB/wl-autocenter toggle` (wide monitor: centre a lone window at 1/3 width) |
+| `super + shift + Left/Right` (or `h`/`l`) | lone centred window on a wide monitor: slide left / centre / right slot (`wl-autocenter move`); at the edge it moves to the next monitor as before |
 | `super + alt + v` | `pavucontrol` |
 | `super + alt + n` | `$WB/wl-bartui network` |
 | `super + alt + b` | `bt-menu` |
@@ -413,8 +414,8 @@ _In the loops below, `$k` is h/j/k/l or the arrow keys, and `$dir` is west/south
 |---|---|
 | `super + ctrl + Up` (repeat) | `$X11B/bspwm-cresize shrink v` |
 | `super + ctrl + Down` (repeat) | `$X11B/bspwm-cresize grow v` |
-| `super + ctrl + Left` (repeat) | `$X11B/bspwm-cresize shrink h` |
-| `super + ctrl + Right` (repeat) | `$X11B/bspwm-cresize grow h` |
+| `super + ctrl + Left` (repeat) | `$WB/wl-autocenter resize shrink || $X11B/bspwm-cresize shrink h` (lone centred window on a wide monitor: narrower) |
+| `super + ctrl + Right` (repeat) | `$WB/wl-autocenter resize grow || $X11B/bspwm-cresize grow h` (lone centred window: wider) |
 | `super + KP_Add` (repeat) | `$X11B/bspwm-resize grow` |
 | `super + KP_Subtract` (repeat) | `$X11B/bspwm-resize shrink` |
 

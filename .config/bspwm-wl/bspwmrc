@@ -177,8 +177,8 @@ K 'super + Escape'            "pkill -x bemenu; pkill -x pinentry-bemenu; pkill 
 # ---- resize ----
 KE 'super + ctrl + Up'        "$X11B/bspwm-cresize shrink v"
 KE 'super + ctrl + Down'      "$X11B/bspwm-cresize grow v"
-KE 'super + ctrl + Left'      "$X11B/bspwm-cresize shrink h"
-KE 'super + ctrl + Right'     "$X11B/bspwm-cresize grow h"
+KE 'super + ctrl + Left'      "$WB/wl-autocenter resize shrink || $X11B/bspwm-cresize shrink h"
+KE 'super + ctrl + Right'     "$WB/wl-autocenter resize grow || $X11B/bspwm-cresize grow h"
 KE 'super + KP_Add'           "$X11B/bspwm-resize grow"
 KE 'super + KP_Subtract'      "$X11B/bspwm-resize shrink"
 # ---- scratchpad ----

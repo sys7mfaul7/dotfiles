@@ -7,12 +7,21 @@
 # Floating/fullscreen/sticky/hidden windows don't count. Only padding we set
 # ourselves is ever reset. Off switch: $XDG_RUNTIME_DIR/wl-autocenter.off
 # (toggle: Super+Alt+Shift+C). Works with X11 bspwm too (bspc + jq only).
-# Part of sys7mfaul7 dotfiles.
+# Lone window: resize (grow/shrink) and move (west/east -> left/centre/right slot)
+# subcommands, exit 1 when not applicable. Part of sys7mfaul7 dotfiles.
 R="${XDG_RUNTIME_DIR:-/tmp}"; S="$R/wl-autocenter"; OFF="$R/wl-autocenter.off"
 mkdir -p "$S"
 Q='.window.!hidden.!floating.!fullscreen.!sticky'
 
 count() { bspc query -N -d "$1" -n "$Q" 2>/dev/null | wc -l; }
+
+# Lone-window layout state, per desktop: "$S/$d.lone" = "WIDTH_PERMILLE SLOT"
+# (SLOT = L|C|R; default 333 C). Super+Ctrl+Left/Right resize it, Super+Shift+
+# Left/Right (h/l) slide it between the left/centre/right slots. Dropped as soon
+# as the desktop no longer has exactly one tiled window.
+lone_get() { # DESK -> sets lw (permille) ls (slot)
+  set -- $(cat "$S/$1.lone" 2>/dev/null); lw=${1:-333}; ls=${2:-C}
+}
 
 # apply_desk DESK_ID : set/clear our padding on one desktop
 apply_desk() {
@@ -21,23 +30,55 @@ apply_desk() {
   set -- $(bspc query -T -m "$m" | jq -r '"\(.rectangle.width) \(.rectangle.height) \(.padding.left) \(.padding.right)"')
   mw=$1 mh=$2 ml=$3 mr=$4
   cur=$(bspc config -d "$d" left_padding 2>/dev/null)
+  curr=$(bspc config -d "$d" right_padding 2>/dev/null)
   ours=$(cat "$S/$d" 2>/dev/null)
-  want=0
+  oursr=$(cat "$S/$d.r" 2>/dev/null); [ -n "$oursr" ] || oursr=$ours
+  wl=-1 wr=-1
   if [ ! -e "$OFF" ] && [ "$mh" -gt 0 ] && [ $((mw * 10 / mh)) -ge 22 ] && [ "$(count "$d")" -eq 1 ]; then
-    want=$(( (mw - ml - mr - mw / 3) / 2 ))
+    lone_get "$d"
+    av=$((mw - ml - mr)); w=$((mw * lw / 1000))
+    [ "$w" -le $((av - 40)) ] || w=$((av - 40)); [ "$w" -ge $((mw * 150 / 1000)) ] || w=$((mw * 150 / 1000))
+    free=$((av - w))
+    case $ls in L) wl=0 wr=$free ;; R) wl=$free wr=0 ;; *) wl=$((free / 2)) wr=$((free - free / 2)) ;; esac
+  else
+    rm -f "$S/$d.lone"
   fi
-  if [ "$want" -gt 0 ]; then
+  if [ "$wl" -ge 0 ]; then
     # don't override padding the user set by hand
-    [ "$cur" = 0 ] || [ "$cur" = "$ours" ] || return 0
-    [ "$cur" = "$want" ] && [ "$(bspc config -d "$d" right_padding)" = "$want" ] && return 0
-    bspc config -d "$d" left_padding "$want"; bspc config -d "$d" right_padding "$want"
-    echo "$want" >"$S/$d"
+    { [ "$cur" = 0 ] && [ "$curr" = 0 ]; } || { [ "$cur" = "$ours" ] && [ "$curr" = "$oursr" ]; } || return 0
+    [ "$cur" = "$wl" ] && [ "$curr" = "$wr" ] && return 0
+    bspc config -d "$d" left_padding "$wl"; bspc config -d "$d" right_padding "$wr"
+    echo "$wl" >"$S/$d"; echo "$wr" >"$S/$d.r"
   elif [ -n "$ours" ]; then
-    if [ "$cur" = "$ours" ]; then
+    if [ "$cur" = "$ours" ] && [ "$curr" = "$oursr" ]; then
       bspc config -d "$d" left_padding 0; bspc config -d "$d" right_padding 0
     fi
-    rm -f "$S/$d"
+    rm -f "$S/$d" "$S/$d.r"
   fi
+}
+
+# lone_cmd resize grow|shrink | move west|east : act on the focused desktop's
+# lone centred window. Exit 1 = not applicable (caller falls back to normal).
+lone_cmd() {
+  d=$(bspc query -D -d focused 2>/dev/null) || return 1
+  [ -e "$OFF" ] && return 1
+  [ -e "$S/$d" ] || return 1
+  [ "$(count "$d")" -eq 1 ] || return 1
+  bspc query -N -n "focused.window.tiled" >/dev/null 2>&1 || return 1
+  lone_get "$d"
+  case $1 in
+    resize)
+      case $2 in grow) lw=$((lw + 20)) ;; shrink) lw=$((lw - 20)) ;; *) return 1 ;; esac
+      [ "$lw" -ge 150 ] || lw=150; [ "$lw" -le 980 ] || lw=980 ;;
+    move)
+      case "$ls:$2" in
+        C:west) ls=L ;; C:east) ls=R ;; R:west) ls=C ;; L:east) ls=C ;;
+        *) return 1 ;;   # already at that edge: let the caller cross monitors
+      esac ;;
+    *) return 1 ;;
+  esac
+  echo "$lw $ls" >"$S/$d.lone"
+  apply_desk "$d"
 }
 
 apply_all() { for d in $(bspc query -D); do apply_desk "$d"; done; }
@@ -87,6 +128,7 @@ second() {
 
 case "${1:-watch}" in
   apply) apply_all ;;
+  resize|move) lone_cmd "$1" "$2" ;;
   status) [ -e "$OFF" ] && echo off || echo on ;;
   toggle)
     if [ -e "$OFF" ]; then rm -f "$OFF"; msg="on"; else : >"$OFF"; msg="off"; fi
@@ -126,5 +168,5 @@ case "${1:-watch}" in
       esac
     done
     ;;
-  *) echo "usage: wl-autocenter [watch|apply|toggle|status]" >&2; exit 2 ;;
+  *) echo "usage: wl-autocenter [watch|apply|toggle|status|resize grow|shrink|move west|east]" >&2; exit 2 ;;
 esac

@@ -11,6 +11,10 @@ R=${XDG_RUNTIME_DIR:-/tmp}
 ST="$R/bspwm-smartmove.$(bspc query -D -d focused 2>/dev/null)"
 exec 9>"$R/bspwm-smartmove.lock"; flock -w 1 9 || exit 0
 dir=$1
+# lone centred window on a wide monitor: slide between left/centre/right slots (wl-autocenter);
+# exits 1 at the edge, so the normal behaviour below (move to the next monitor) still applies
+case $dir in west|east) "$HOME/.config/bspwm-wl/bin/wl-autocenter" move "$dir" && exit 0 ;; esac
+
 q() { bspc query -N -n "$@" 2>/dev/null; }
 rootpresel() { bspc query -T -n @/ 2>/dev/null | jq -r '.presel.splitDir // empty'; }
 into_root() { # $1 = presel dir on @/: insert a receptacle there, move focused into it
