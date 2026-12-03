@@ -1,9 +1,11 @@
 #!/bin/sh
-# rice-craft-theme : match the ArtCraft Flatpak apps (WordCraft, GridCraft, DeckCraft, PdfCraft)
-# to the current rice theme. These apps are egui programs with a FIXED palette: the only
-# appearance setting they have is light / dark (WordCraft "theme", GridCraft "dark",
-# DeckCraft "brightness"; PdfCraft follows the system setting). So this picks dark or light
-# from the theme's background (C_BG in ~/.config/rices/current/palette.sh) and writes it.
+# rice-craft-theme : match the ArtCraft Flatpak apps (WordCraft, GridCraft, DeckCraft, PdfCraft,
+# Craft Anything) to the current rice theme. These apps are egui programs with a FIXED palette:
+# the only appearance setting they have is light / dark (WordCraft "theme", GridCraft "dark",
+# DeckCraft "brightness", Craft Anything theme "studio" / "studio-light"). PdfCraft 0.8.0 has
+# no light/dark key (it follows the system setting); later profiles may use ui.json or
+# config.toml, which this hook will update if present. So this picks dark or light from the
+# theme's background (C_BG in ~/.config/rices/current/palette.sh) and writes it.
 # Called by `rice set` and by the *craft wrappers (idempotent; skips an app while it runs,
 # because the apps rewrite their settings on exit). Usage: rice-craft-theme [--quiet]
 Q=0; [ "$1" = "--quiet" ] && Q=1
@@ -13,7 +15,7 @@ P=${RICE_PALETTE:-$HOME/.config/rices/current/palette.sh}
 BG=$(sed -n "s/^C_BG='#\([0-9a-fA-F]\{6\}\)'.*/\1/p" "$P" | head -1)
 [ -n "$BG" ] || { say "no C_BG in $P"; exit 0; }
 DARK=$(awk -v h="$BG" 'BEGIN{r=strtonum("0x" substr(h,1,2));g=strtonum("0x" substr(h,3,2));b=strtonum("0x" substr(h,5,2)); print ((0.2126*r+0.7152*g+0.0722*b)/255 < 0.5) ? 1 : 0}')
-if [ "$DARK" = 1 ]; then WC=dark; GC=true; DC=dark; else WC=light; GC=false; DC=light; fi
+if [ "$DARK" = 1 ]; then WC=dark; GC=true; DC=dark; CA=studio; else WC=light; GC=false; DC=light; CA=studio-light; fi
 V=${RICE_VAR:-$HOME/.var/app}
 TS=$(date -u +%Y%m%dT%H%M%SZ)
 # set FILE PATTERN REPLACEMENT APP : sed one line, only if it differs, only if the app is closed
@@ -25,11 +27,36 @@ set_one() {
   sed "s/$pat/$rep/" "$f" > "$f.tmp.$$" || { rm -f "$f.tmp.$$"; return 1; }
   if [ "$(md5sum < "$f")" = "$(md5sum < "$f.tmp.$$")" ]; then rm -f "$f.tmp.$$"; return 0; fi
   [ "$(wc -l < "$f")" = "$(wc -l < "$f.tmp.$$")" ] || { say "$app: line count changed, aborted"; rm -f "$f.tmp.$$"; return 1; }
-  cp -p "$f" "$f.bak-rice-$TS" && chmod "$(stat -c %a "$f")" "$f.tmp.$$" && mv "$f.tmp.$$" "$f" && say "$app: set to $WC/$GC/$DC"
+  cp -p "$f" "$f.bak-rice-$TS" && chmod "$(stat -c %a "$f")" "$f.tmp.$$" && mv "$f.tmp.$$" "$f" && say "$app: set to $WC/$GC/$DC/$CA"
   ls -1t "$f".bak-rice-* 2>/dev/null | sed -n '4,$p' | while read -r o; do rm -f "$o"; done
 }
+# WordCraft stable + nightly (settings may be ui.json or config.toml)
 set_one "$V/ai.storyteller.wordcraft/config/wordcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft/data/wordcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft.nightly/data/wordcraft-nightly/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft.nightly/config/wordcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" wordcraft
+set_one "$V/ai.storyteller.wordcraft.nightly/data/wordcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" wordcraft
+# GridCraft stable + nightly
 set_one "$V/ai.storyteller.gridcraft/config/gridcraft/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
+set_one "$V/ai.storyteller.gridcraft/data/gridcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" gridcraft
+set_one "$V/ai.storyteller.gridcraft.nightly/config/gridcraft/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
+set_one "$V/ai.storyteller.gridcraft.nightly/data/gridcraft-nightly/ui.json" '^\(  "dark": \)[a-z]*' "\\1$GC" gridcraft
+set_one "$V/ai.storyteller.gridcraft.nightly/data/gridcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" gridcraft
+# DeckCraft stable + nightly
 set_one "$V/ai.storyteller.deckcraft/config/deckcraft/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
+set_one "$V/ai.storyteller.deckcraft/data/deckcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" deckcraft
+set_one "$V/ai.storyteller.deckcraft.nightly/config/deckcraft/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
+set_one "$V/ai.storyteller.deckcraft.nightly/data/deckcraft-nightly/ui.json" '^\(  "brightness": \)"[a-z]*"' "\\1\"$DC\"" deckcraft
+set_one "$V/ai.storyteller.deckcraft.nightly/data/deckcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" deckcraft
+# PdfCraft: 0.8.0 has no theme key; later / nightly profiles may use ui.json or config.toml
+set_one "$V/ai.storyteller.pdfcraft/config/pdfcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft/data/pdfcraft/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/config/pdfcraft/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/data/pdfcraft-nightly/ui.json" '^\(  "theme": \)"[a-z]*"' "\\1\"$WC\"" pdfcraft
+set_one "$V/ai.storyteller.pdfcraft.nightly/data/pdfcraft-nightly/config.toml" '^theme = "[a-z]*"' "theme = \"$WC\"" pdfcraft
+# Craft Anything (AnyCraft): theme = "studio" | "studio-light"
+set_one "$V/ai.storyteller.craft-anything/config/craft-anything/config.toml" '^theme = "[a-z-]*"' "theme = \"$CA\"" craft-anything
+set_one "$V/ai.storyteller.craft-anything.nightly/config/craft-anything/config.toml" '^theme = "[a-z-]*"' "theme = \"$CA\"" craft-anything
+set_one "$V/ai.storyteller.craft-anything.nightly/data/craft-anything-nightly/config.toml" '^theme = "[a-z-]*"' "theme = \"$CA\"" craft-anything
 say "theme background #$BG -> $WC"
 exit 0
