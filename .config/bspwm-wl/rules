@@ -112,3 +112,7 @@ blueman-manager                           state=floating center=on size=900x600
 .blueman-services-real                    state=floating center=on size=600x500
 .blueman-sendto-real                      state=floating center=on size=700x500
 xdg-desktop-portal-gtk                    state=floating center=on size=1100x700
+# --- CAD ---
+openscad              state=floating center=on size=60%x75%
+org.openscad.OpenSCAD state=floating center=on size=60%x75%
+OpenSCAD              state=floating center=on size=60%x75%
