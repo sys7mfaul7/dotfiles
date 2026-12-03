@@ -16,13 +16,13 @@ Usage
                                 refresh the cache for the Waybar widget (skips if younger than SEC)
 Config: ~/.config/extra-updates/apps.tsv  (app-id  repo  channel  note)
         channel = stable | nightly | hold (never touch).  Pinned signing key:
-        ~/.local/share/extra-updates/artcraft-release-signing-key.asc
+        ~/.local/share/extra-updates/artcraft-release-signing-key.pgp
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("EXTRA_UPDATES_CONF", f"{HOME}/.config/extra-updates/apps.tsv")
-KEY = os.environ.get("EXTRA_UPDATES_KEY", f"{HOME}/.local/share/extra-updates/artcraft-release-signing-key.asc")
+KEY = os.environ.get("EXTRA_UPDATES_KEY", f"{HOME}/.local/share/extra-updates/artcraft-release-signing-key.pgp")
 FPR = "2B76741B414AAD6CD33E631213A005C0B9D7C3ED"   # ArtCraft Linux Release Signing Key
 CACHE = f"{HOME}/.cache/extra-updates.json"
 COUNT = f"{HOME}/.cache/extra-updates.count"
