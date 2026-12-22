@@ -5,7 +5,8 @@ Sections
   1. Craft apps   storytold ArtCraft Flatpak bundles (WordCraft, GridCraft, DeckCraft,
                   PdfCraft, Craft Anything), installed from GitHub release .flatpak files,
                   so neither guix nor `flatpak update` can see new releases.
-  2. Flatpak      user Flatpaks from Flathub (Ghidra, Signal, ...), via `flatpak --user`.
+  2. Flatpak      user Flatpaks from every enabled user remote (Flathub, ladybird, ...),
+                  via `flatpak --user`.
 
 Usage
   extra-updates                 list updates; if run in a terminal, ask [y/N] before installing
@@ -108,19 +109,45 @@ def check_craft(apps, inst):
         rows.append(row)
     return rows
 
-def check_flathub():
-    p = run([FLATPAK, "--user", "remote-ls", "--updates", "--app", "--columns=application,version,branch", "flathub"])
-    if p.returncode != 0: return None, p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "remote-ls failed"
-    rows = []
-    for ln in p.stdout.splitlines():
-        c = ln.split("\t")
-        if c and c[0]: rows.append(dict(id=c[0], version=c[1] if len(c) > 1 else "", branch=c[2] if len(c) > 2 else ""))
-    return rows, None
+def user_remotes():
+    """Enabled user Flatpak remotes (flathub, ladybird, ...). Disabled ones, such as the
+    Craft bundle origins (*-origin), are left out, as `flatpak update` skips them too."""
+    p = run([FLATPAK, "--user", "remotes", "--columns=name"])
+    if p.returncode != 0:
+        return None, p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "flatpak remotes failed"
+    return [ln.strip() for ln in p.stdout.splitlines() if ln.strip()], None
+
+def check_flatpak():
+    """Pending app updates across all enabled user remotes.
+
+    Each remote is queried separately so one unreachable or broken remote does not hide
+    updates from the others.  Returns (rows, error): rows is None only if no remote could
+    be checked; error lists remotes that failed (partial failure) or the total failure.
+    """
+    remotes, err = user_remotes()
+    if remotes is None: return None, err
+    rows, seen, errors, ok = [], set(), [], 0
+    for remote in remotes:
+        p = run([FLATPAK, "--user", "remote-ls", "--updates", "--app", "--columns=application,version,branch", remote])
+        if p.returncode != 0:
+            errors.append(f"{remote}: " + (p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "remote-ls failed"))
+            continue
+        ok += 1
+        for ln in p.stdout.splitlines():
+            c = ln.split("\t")
+            if not (c and c[0]): continue
+            branch = c[2] if len(c) > 2 else ""
+            if (c[0], branch) in seen: continue          # same app+branch from two remotes: count once
+            seen.add((c[0], branch))
+            rows.append(dict(id=c[0], version=c[1] if len(c) > 1 else "", branch=branch, remote=remote))
+    if remotes and not ok:
+        return None, "; ".join(errors)
+    return rows, ("; ".join(errors) if errors else None)
 
 def gather():
     apps = load_conf(); inst = installed_versions()
     craft = check_craft(apps, inst)
-    fp, fperr = check_flathub()
+    fp, fperr = check_flatpak()
     return craft, fp, fperr
 
 def write_cache(craft, fp, fperr):
@@ -128,7 +155,7 @@ def write_cache(craft, fp, fperr):
     if errs and all(r["status"].startswith("error") for r in craft if r["status"] != "held"):
         return                                           # total failure: keep the previous cache
     items = [f"{r['id']} {r['installed']} -> {r['latest']}" for r in craft if r["status"] == "UPDATE"]
-    items += [f"flathub: {r['id']} {r['version']}" for r in (fp or [])]
+    items += [f"{r.get('remote', 'flatpak')}: {r['id']} {r['version']}" for r in (fp or [])]
     d = dict(checked=int(time.time()), count=len(items), items=items)
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     for path, data in ((CACHE, json.dumps(d, indent=1)), (COUNT, str(len(items)))):
@@ -141,11 +168,12 @@ def show(craft, fp, fperr):
         lat = r["latest"] or "-"
         extra = f"  ({r['note']})" if r["note"] and r["status"] in ("held",) else ""
         print(f"  {r['id']:<{w}}  {r['channel']:<7} installed {str(r['installed']):<48} latest {lat:<48} {r['status']}{extra}")
-    print("\n== Flatpak (Flathub, user) ==")
-    if fperr: print(f"  could not check: {fperr}")
-    elif not fp: print("  all up to date")
+    print("\n== Flatpak (user, all remotes) ==")
+    if fp is None: print(f"  could not check: {fperr}")
     else:
-        for r in fp: print(f"  {r['id']}  {r['version']}  [{r['branch']}]")
+        if fperr: print(f"  could not check some remotes: {fperr}")
+        if not fp: print("  all up to date" if not fperr else "  no updates found in the remotes that could be checked")
+        for r in fp: print(f"  {r['id']}  {r['version']}  [{r['branch']}]  ({r.get('remote', '?')})")
 
 def gpg_env(tmp):
     h = os.path.join(tmp, "gnupg"); os.makedirs(h, mode=0o700)
@@ -244,7 +272,7 @@ def main():
         return
     for r in todo:
         apply_craft(r, a.yes)
-    if fp and (a.yes or ask("Run `flatpak --user update` for Flathub apps?", False)):
+    if fp and (a.yes or ask("Run `flatpak --user update` for user Flatpak apps?", False)):
         subprocess.run([FLATPAK, "--user", "update", "-y"] if a.yes else [FLATPAK, "--user", "update"])
     run([os.path.expanduser("~/.local/bin/rice-craft-theme"), "--quiet"])
     if not a.only: write_cache(*gather())
